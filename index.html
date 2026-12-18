@@ -101,7 +101,7 @@
     }
 
     .gate-tabs {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px;
       background: rgba(8, 15, 28, 0.7); padding: 4px; border-radius: 11px;
       margin-bottom: 14px; border: 1px solid var(--border-soft);
     }
@@ -521,7 +521,7 @@
   <div id="auth-gate" role="dialog" aria-modal="true" aria-label="HIROsmart 起動認証">
     <div class="gate-card">
       <div class="gate-head">
-        <img src="./icon-192.png" alt="HIROsmart" class="gate-icon" />
+        <img src="./icon-192.png" alt="HIROsmart" class="gate-icon" id="gate-secret-icon" style="user-select:none;-webkit-user-select:none;" />
         <div class="gate-title">HIROsmart 起動承認ゲート</div>
         <div class="gate-sub">スマート足場「スマ足」設計機密保護（NDA対象）</div>
         <div class="gate-nda">
@@ -539,12 +539,36 @@
         </div>
       </div>
 
-      <!-- Auth Tabs -->
+      <!-- Hidden Admin PIN View (Opened only by 5-tap on HIROsmart icon) -->
+      <div id="gate-admin-view" style="display:none;">
+        <div style="text-align:center;font-size:12px;font-weight:800;color:var(--gold-soft);margin-bottom:8px;">
+          👑 オーナー認証（4桁PIN）
+        </div>
+        <div class="pin-dots" id="pin-dots">
+          <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
+        </div>
+        <div class="pin-pad" id="pin-pad">
+          <button class="pin-btn" data-k="1">1</button>
+          <button class="pin-btn" data-k="2">2</button>
+          <button class="pin-btn" data-k="3">3</button>
+          <button class="pin-btn" data-k="4">4</button>
+          <button class="pin-btn" data-k="5">5</button>
+          <button class="pin-btn" data-k="6">6</button>
+          <button class="pin-btn" data-k="7">7</button>
+          <button class="pin-btn" data-k="8">8</button>
+          <button class="pin-btn" data-k="9">9</button>
+          <button class="pin-btn fn" data-k="C">クリア</button>
+          <button class="pin-btn" data-k="0">0</button>
+          <button class="pin-btn fn" data-k="BS">⌫</button>
+        </div>
+        <button class="gate-btn secondary" id="btn-admin-back" style="margin-top:12px;padding:9px;font-size:12px;">← 通常ログインへ戻る</button>
+      </div>
+
+      <!-- Auth Tabs (Normal Users Only) -->
       <div id="gate-auth-views">
         <div class="gate-tabs">
           <button class="gate-tab active" data-gtab="gp-user">ユーザーログイン</button>
           <button class="gate-tab" data-gtab="gp-reg">新規承認申請</button>
-          <button class="gate-tab" data-gtab="gp-admin">👑 管理者PIN</button>
         </div>
 
         <!-- User Login -->
@@ -557,7 +581,7 @@
             <label>パスワード</label>
             <input type="password" id="login-pw" autocomplete="current-password" placeholder="パスワードを入力" />
           </div>
-          <button class="gate-btn" id="btn-user-login">ログイン（自分の全デバイスと同期）</button>
+          <button class="gate-btn" id="btn-user-login">ログイン（次回から自動ログイン）</button>
           <div style="font-size:10.5px;color:var(--muted);margin-top:8px;line-height:1.45;">
             ※承認済みアカウントでログインすると、ご自身のiPhone・iPad・PC間で保存した現場設定のみ自動同期されます（他ユーザーや管理者とは共有されません）。
           </div>
@@ -583,34 +607,9 @@
           </div>
           <button class="gate-btn" id="btn-user-reg">代表へアクセス承認申請を送信</button>
         </div>
-
-        <!-- Admin PIN Login -->
-        <div class="gate-pane" id="gp-admin">
-          <div style="text-align:center;font-size:11px;color:var(--gold-soft);margin-bottom:6px;">
-            HIROes管理者用 4桁PINを入力（全デバイス同期対応）
-          </div>
-          <div class="pin-dots" id="pin-dots">
-            <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
-          </div>
-          <div class="pin-pad" id="pin-pad">
-            <button class="pin-btn" data-k="1">1</button>
-            <button class="pin-btn" data-k="2">2</button>
-            <button class="pin-btn" data-k="3">3</button>
-            <button class="pin-btn" data-k="4">4</button>
-            <button class="pin-btn" data-k="5">5</button>
-            <button class="pin-btn" data-k="6">6</button>
-            <button class="pin-btn" data-k="7">7</button>
-            <button class="pin-btn" data-k="8">8</button>
-            <button class="pin-btn" data-k="9">9</button>
-            <button class="pin-btn fn" data-k="C">クリア</button>
-            <button class="pin-btn" data-k="0">0</button>
-            <button class="pin-btn fn" data-k="BS">⌫</button>
-          </div>
-          <div style="text-align:center;font-size:10px;color:var(--muted);margin-top:8px;">初期管理者PIN: 1900（承認管理から変更可）</div>
-        </div>
-
-        <div class="gate-msg" id="gate-msg"></div>
       </div>
+
+      <div class="gate-msg" id="gate-msg"></div>
     </div>
   </div>
 
@@ -1006,10 +1005,10 @@
       return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
     }
 
-    const DEFAULT_ADMIN_PIN = '1900';
+    const FALLBACK_ADMIN_PIN_HASH = 'e41d64db5703c6440b5c714d57251a845bc0bd241480b41a4e7fd3e052f85a82';
     const ROOT_PREFIX = 'hirosmart_v1';
     const LOCAL_DB_KEY = 'hirosmart_local_db_v1';
-    const SESSION_KEY = 'hirosmart_session_v1';
+    const PERSIST_SESSION_KEY = 'hirosmart_auth_persist_v1';
 
     let dbMode = 'local'; // 'firebase' | 'local'
     let fbDb = null;
@@ -1131,8 +1130,34 @@
     async function getAdminPinHash() {
       const h = await dbGet('config/adminPinHash');
       if (h) return h;
-      return await sha256(DEFAULT_ADMIN_PIN);
+      return FALLBACK_ADMIN_PIN_HASH;
     }
+
+    // Secret 5-tap trigger on HIROsmart icon to reveal Admin PIN view
+    let secretTapCount = 0;
+    let secretTapTimer = null;
+    document.getElementById('gate-secret-icon').addEventListener('click', () => {
+      secretTapCount += 1;
+      clearTimeout(secretTapTimer);
+      secretTapTimer = setTimeout(() => { secretTapCount = 0; }, 2400);
+      if (secretTapCount >= 5) {
+        secretTapCount = 0;
+        pinEntry = '';
+        renderPinDots(false);
+        setGateMsg('');
+        document.getElementById('gate-auth-views').style.display = 'none';
+        document.getElementById('gate-pending-view').style.display = 'none';
+        document.getElementById('gate-admin-view').style.display = 'block';
+      }
+    });
+
+    document.getElementById('btn-admin-back').addEventListener('click', () => {
+      pinEntry = '';
+      renderPinDots(false);
+      setGateMsg('');
+      document.getElementById('gate-admin-view').style.display = 'none';
+      document.getElementById('gate-auth-views').style.display = 'block';
+    });
 
     // Gate Tab Switching
     document.querySelectorAll('.gate-tab').forEach((btn) => {
@@ -1145,7 +1170,10 @@
       });
     });
 
-    // Admin PIN Pad
+    // Admin PIN Pad (with 5-attempt cooldown, zero hints)
+    let pinFailCount = 0;
+    let pinLockedUntil = 0;
+
     function renderPinDots(isErr = false) {
       document.querySelectorAll('#pin-dots .pin-dot').forEach((d, i) => {
         d.classList.toggle('filled', i < pinEntry.length);
@@ -1156,6 +1184,12 @@
     document.getElementById('pin-pad').addEventListener('click', async (e) => {
       const btn = e.target.closest('.pin-btn');
       if (!btn) return;
+      const now = Date.now();
+      if (now < pinLockedUntil) {
+        const sec = Math.ceil((pinLockedUntil - now) / 1000);
+        setGateMsg(`誤入力が続いたためあと${sec}秒お待ちください`, 'err');
+        return;
+      }
       const k = btn.dataset.k;
       setGateMsg('');
       if (k === 'C') { pinEntry = ''; renderPinDots(); return; }
@@ -1167,11 +1201,25 @@
         const enteredHash = await sha256(pinEntry);
         const targetHash = await getAdminPinHash();
         if (enteredHash === targetHash) {
+          pinFailCount = 0;
           setGateMsg('管理者認証OK：起動しています...', 'ok');
-          const sess = { role: 'admin', uid: 'admin_owner', displayName: 'HIROes 代表（管理者）', company: 'HIROes' };
-          setTimeout(() => enterAuthorizedApp(sess), 140);
+          const sess = {
+            role: 'admin',
+            uid: 'admin_owner',
+            displayName: 'HIROes 代表（管理者）',
+            company: 'HIROes',
+            pinHash: enteredHash
+          };
+          setTimeout(() => enterAuthorizedApp(sess), 120);
         } else {
-          setGateMsg('管理者PINが一致しません（初期値: 1900）', 'err');
+          pinFailCount += 1;
+          if (pinFailCount >= 5) {
+            pinLockedUntil = Date.now() + 30000;
+            pinFailCount = 0;
+            setGateMsg('誤入力が5回続いたため30秒間ロックしました', 'err');
+          } else {
+            setGateMsg('PINが一致しません', 'err');
+          }
           renderPinDots(true);
           setTimeout(() => { pinEntry = ''; renderPinDots(false); }, 420);
         }
@@ -1240,7 +1288,8 @@
         role: 'user',
         uid: profile.userId,
         displayName: profile.displayName,
-        company: profile.company || ''
+        company: profile.company || '',
+        pwHash: profile.pwHash
       });
     });
 
@@ -1259,7 +1308,8 @@
             role: 'user',
             uid: prof.userId,
             displayName: prof.displayName,
-            company: prof.company || ''
+            company: prof.company || '',
+            pwHash: prof.pwHash
           });
         } else if (prof.status === 'blocked') {
           document.getElementById('pending-detail').innerHTML =
@@ -1282,11 +1332,13 @@
     function logoutApp(reasonMsg = '') {
       clearAllWatchers();
       currentSession = null;
-      sessionStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(PERSIST_SESSION_KEY);
+      sessionStorage.removeItem('hirosmart_session_v1');
       document.body.classList.remove('is-admin', 'mobile-sheet-open');
       document.getElementById('app-shell').classList.remove('authorized');
       document.getElementById('auth-gate').classList.remove('hidden');
       document.getElementById('gate-pending-view').style.display = 'none';
+      document.getElementById('gate-admin-view').style.display = 'none';
       document.getElementById('gate-auth-views').style.display = 'block';
       pinEntry = '';
       renderPinDots(false);
@@ -1303,16 +1355,20 @@
     async function enterAuthorizedApp(sess) {
       clearAllWatchers();
       currentSession = sess;
-      sessionStorage.setItem(SESSION_KEY, JSON.stringify(sess));
+      localStorage.setItem(PERSIST_SESSION_KEY, JSON.stringify(sess));
 
       document.getElementById('auth-gate').classList.add('hidden');
+      document.getElementById('gate-admin-view').style.display = 'none';
+      document.getElementById('gate-pending-view').style.display = 'none';
+      document.getElementById('gate-auth-views').style.display = 'block';
       document.getElementById('app-shell').classList.add('authorized');
       document.body.classList.toggle('is-admin', sess.role === 'admin');
 
       const modeLabel = (dbMode === 'firebase') ? '☁ クラウド同期ON' : '📱 ローカル保存';
       document.getElementById('hdr-user-meta').textContent = `${sess.displayName}｜${modeLabel}`;
       document.getElementById('acct-summary-box').innerHTML = `
-        <b>利用者：</b>${escapeHtml(sess.displayName)}（${sess.role === 'admin' ? '管理者PIN' : 'ID: ' + escapeHtml(sess.uid)}）<br>
+        <b>利用者：</b>${escapeHtml(sess.displayName)}（${sess.role === 'admin' ? '管理者' : 'ID: ' + escapeHtml(sess.uid)}）<br>
+        <b>ログイン維持：</b>ON（次回から自動ログイン／右上🔒で解除）<br>
         <b>同期範囲：</b>${sess.role === 'admin' ? '管理者の全デバイス間のみ同期' : 'ご自身の全デバイス間のみ同期'}<br>
         <b>接続先：</b>${dbMode === 'firebase' ? 'Firebase Realtime Database（リアルタイム）' : 'ローカルブラウザ（firebase-config.js未設定）'}
       `;
@@ -1325,11 +1381,13 @@
         onResize();
       }
 
-      // 1) Watch user's own approval status (if normal user -> instant remote revoke!)
+      // 1) Watch user's own approval status & password hash (instant remote revoke!)
       if (sess.role === 'user') {
         activeUnsubs.push(dbWatch(`users/${sess.uid}/profile`, (prof) => {
           if (!prof || prof.status !== 'approved') {
             logoutApp('管理者によりアクセスが停止されました');
+          } else if (sess.pwHash && prof.pwHash && prof.pwHash !== sess.pwHash) {
+            logoutApp('パスワードが変更されたため再ログインしてください');
           }
         }));
       }
@@ -1454,6 +1512,8 @@
       if (!/^\d{4}$/.test(v)) { alert('4桁の半角数字を入力してください。'); return; }
       const h = await sha256(v);
       await dbSet('config/adminPinHash', h);
+      currentSession.pinHash = h;
+      localStorage.setItem(PERSIST_SESSION_KEY, JSON.stringify(currentSession));
       document.getElementById('inp-admin-pin').value = '';
       alert(`管理者PINを「${v}」に更新しました（全デバイスへ即時反映）。`);
     });
@@ -2570,18 +2630,32 @@
     }
     window.addEventListener('resize', onResize);
 
-    // Boot App
+    // Boot App (Auto-restore persistent login after verifying against Firebase)
     (async () => {
       await initStorage();
-      // Restore active session within same tab if still valid
       try {
-        const saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
+        const saved = JSON.parse(localStorage.getItem(PERSIST_SESSION_KEY) || 'null');
         if (saved && saved.uid) {
           if (saved.role === 'admin') {
-            enterAuthorizedApp(saved);
+            const latestHash = await getAdminPinHash();
+            if (saved.pinHash && saved.pinHash === latestHash) {
+              enterAuthorizedApp(saved);
+            } else {
+              localStorage.removeItem(PERSIST_SESSION_KEY);
+            }
           } else {
             const prof = await dbGet(`users/${saved.uid}/profile`);
-            if (prof && prof.status === 'approved') enterAuthorizedApp(saved);
+            if (prof && prof.status === 'approved' && (!saved.pwHash || prof.pwHash === saved.pwHash)) {
+              enterAuthorizedApp({
+                role: 'user',
+                uid: prof.userId,
+                displayName: prof.displayName,
+                company: prof.company || '',
+                pwHash: prof.pwHash
+              });
+            } else {
+              localStorage.removeItem(PERSIST_SESSION_KEY);
+            }
           }
         }
       } catch (e) {}

@@ -1,32 +1,25 @@
-HIROsmart（スマ足 v3.0 3D施工シミュレータ）導入・公開ガイド
+HIROsmart v3.1（スマ足 3D施工シミュレータ）導入・更新ガイド
 ============================================================
 
-【同梱ファイル一覧】
-  1. index.html          : HIROsmart 本体（PC・スマホ縦画面両対応＋承認制ゲート＋3D）
-  2. firebase-config.js  : Firebase Realtime Database 設定ファイル（1回設定すればOK）
-  3. manifest.json       : PWA（ホーム画面アプリ化）設定ファイル
-  4. icon-192.png        : アプリアイコン（Android / ブラウザ用）
-  5. icon-512.png        : アプリアイコン（高解像度用）
-  6. apple-touch-icon.png: iPhone ホーム画面用アイコン
-  7. firebase-rules.json : Firebase Realtime Database ルール設定例
+【v3.1 主な改善点】
+  1. 自動ログイン維持（localStorage保存）
+     ・一度ログインすれば、アプリを閉じても次回から自動で3D画面が開きます。
+     ・再ロックしたいときだけ右上の 🔒（ログアウト）を押してください。
+  2. 管理者PIN入口の完全ステルス化（隠し扉）
+     ・通常の起動画面には「ユーザーログイン」「新規承認申請」の2タブのみ表示。
+     ・「👑 管理者PIN」タブと「初期PINヒント」は画面から完全削除しました。
+     ・管理者ログインは、起動画面上部の「HIROsmartアイコン」を5回連続タップで開きます。
+     ・誤入力が5回続くと30秒間ロックされます。
+  3. firebase-config.js 設定反映済み
+     ・ご提示いただいた hirosmart のFirebase接続情報を反映済みです。
 
-【公開・スマホ導入の手順】
-  1. GitHub（HIROApp0617 等）に新しいリポジトリ（例: hirosmart）を作成し、
-     このフォルダの中身をすべてアップロードします。
-  2. firebase-config.js を開き、ご自身の Firebase Realtime Database の設定値を貼り付けます。
-     （Firebaseコンソールの「ルール」タブには firebase-rules.json の内容を反映）
-  3. Settings → Pages → Branch: main で公開URLを発行します。
-  4. iPhone（Safari）または Android（Chrome）でURLを開き、「ホーム画面に追加」を実行すると、
-     HIROApp0617 フォルダと同じネイビー×ゴールド枠の「HIROsmart」アイコンで全画面起動します。
+【GitHubへの上書き更新手順】
+  ・ZIPを解凍し、GitHubリポジトリ（HIROApp0617/hirosmart）へ
+    「index.html」と「firebase-config.js」を上書きアップロード（Commit changes）するだけで反映されます。
+  ・アイコン画像や manifest.json も同梱しているため、全ファイル丸ごと上書きしても問題ありません。
 
-【運用・セキュリティ仕様】
-  ・初期管理者PIN: 1900（ログイン後、右上「👑 承認管理」から変更可・全デバイス即時同期）
-  ・一般ユーザー: 「新規承認申請」→ 管理者承認後にログイン可能（未承認時は3Dを起動しません）
-  ・データ完全分離:
-      - 管理者（admin_owner）の保存データ → 管理者のiPhone/iPad/PC間でのみ同期
-      - ユーザーA の保存データ → ユーザーA自身の複数デバイス間でのみ同期
-      - 管理者と一般ユーザー間、ユーザー同士で現場設定は共有されません。
-  ・設計機密保護の補足:
-      GitHubのPublicリポジトリに置くとHTMLソース自体は閲覧可能なため、特許出願前・NDA前の
-      完全非公開運用を行う場合は、GitHubの「Privateリポジトリ」＋ Cloudflare Pages / Vercel
-      （無料枠）経由でのデプロイを推奨します。
+【管理者ログイン方法（ご本人専用）】
+  1. 起動画面上部の「HIROsmart」アイコン画像を素早く5回タップします。
+  2. 「👑 オーナー認証（4桁PIN）」画面が開くので、4桁PINを入力します。
+     （※未変更の場合は初期設定PIN、変更済みの場合は新しいPIN）
+  3. ログイン後は自動維持されるため、次回から毎回入力する必要はありません。
