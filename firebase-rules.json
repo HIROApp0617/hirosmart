@@ -1,0 +1,22 @@
+{
+  "rules": {
+    "hirosmart_v1": {
+      "config": {
+        ".read": true,
+        ".write": true
+      },
+      "users": {
+        ".read": true,
+        "$uid": {
+          ".write": true
+        }
+      },
+      "workspaces": {
+        "$uid": {
+          ".read": true,
+          ".write": true
+        }
+      }
+    }
+  }
+}

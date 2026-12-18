@@ -1,0 +1,2591 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="HIROsmart" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#1B365D" />
+  <title>HIROsmart｜スマ足 3D施工シミュレータ</title>
+
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link rel="manifest" href="./manifest.json" />
+
+  <!-- 外部Firebase設定ファイル（将来のindex.html更新時も設定を保持） -->
+  <script src="./firebase-config.js"></script>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <style>
+    :root {
+      --navy: #1B365D;
+      --navy-dark: #0E1B33;
+      --slate: #2C5282;
+      --gold: #D4AF37;
+      --gold-bright: #E8C66C;
+      --gold-soft: #F3E5AB;
+      --bg: #0B1424;
+      --panel-bg: rgba(14, 27, 51, 0.95);
+      --card-bg: rgba(27, 54, 93, 0.42);
+      --border: rgba(212, 175, 55, 0.34);
+      --border-soft: rgba(148, 163, 184, 0.22);
+      --text: #F1F5F9;
+      --muted: #94A3B8;
+      --ok: #22C55E;
+      --warn: #F59E0B;
+      --ng: #EF4444;
+      --header-h: 52px;
+      --timeline-h: 64px;
+      --sidebar-w: 364px;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-top: env(safe-area-inset-top, 0px);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: var(--bg); color: var(--text);
+      font-family: "Hiragino Sans", "Yu Gothic", "Meiryo", -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 13px;
+    }
+
+    /* ================= AUTH / APPROVAL GATE ================= */
+    #auth-gate {
+      position: fixed; inset: 0; z-index: 9999;
+      background: radial-gradient(circle at top, #1B365D 0%, #091120 75%);
+      display: flex; align-items: center; justify-content: center;
+      padding: calc(14px + var(--safe-top)) 14px calc(14px + var(--safe-bottom));
+      overflow-y: auto;
+    }
+    #auth-gate.hidden { display: none; }
+
+    .gate-card {
+      width: 100%; max-width: 390px;
+      background: rgba(12, 23, 43, 0.94);
+      border: 1.5px solid var(--gold);
+      border-radius: 20px; padding: 20px 18px 18px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.62);
+      backdrop-filter: blur(14px);
+    }
+    .gate-head { text-align: center; margin-bottom: 14px; }
+    .gate-icon {
+      width: 72px; height: 72px; border-radius: 16px;
+      box-shadow: 0 8px 22px rgba(212, 175, 55, 0.25);
+      margin-bottom: 8px;
+    }
+    .gate-title { font-size: 17px; font-weight: 900; color: #fff; letter-spacing: 0.03em; }
+    .gate-sub { font-size: 11px; color: var(--gold-soft); margin-top: 2px; }
+    .gate-nda {
+      margin-top: 8px; padding: 7px 10px; border-radius: 9px;
+      background: rgba(212, 175, 55, 0.10); border: 1px solid rgba(212, 175, 55, 0.28);
+      font-size: 10.5px; color: #E2E8F0; line-height: 1.45; text-align: left;
+    }
+    .sync-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      margin-top: 8px; padding: 3px 9px; border-radius: 99px;
+      font-size: 10px; font-weight: 700;
+      background: rgba(34,197,94,0.14); border: 1px solid rgba(34,197,94,0.45); color: #BBF7D0;
+    }
+    .sync-pill.local {
+      background: rgba(245,158,11,0.14); border-color: rgba(245,158,11,0.5); color: #FDE68A;
+    }
+
+    .gate-tabs {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+      background: rgba(8, 15, 28, 0.7); padding: 4px; border-radius: 11px;
+      margin-bottom: 14px; border: 1px solid var(--border-soft);
+    }
+    .gate-tab {
+      border: none; border-radius: 8px; padding: 8px 4px;
+      background: transparent; color: var(--muted);
+      font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    .gate-tab.active { background: var(--gold); color: var(--navy-dark); }
+
+    .gate-pane { display: none; }
+    .gate-pane.active { display: block; }
+
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 11px; font-weight: 700; color: var(--gold-soft); margin-bottom: 4px; }
+    .field input {
+      width: 100%; padding: 10px 11px; border-radius: 10px;
+      border: 1px solid var(--border-soft); background: #0A1527; color: #fff;
+      font-size: 13.5px; outline: none;
+    }
+    .field input:focus { border-color: var(--gold); }
+
+    .gate-btn {
+      width: 100%; padding: 11px; border-radius: 11px; border: none;
+      background: linear-gradient(135deg, var(--gold-bright), var(--gold));
+      color: var(--navy-dark); font-size: 13.5px; font-weight: 900;
+      cursor: pointer; margin-top: 4px;
+    }
+    .gate-btn.secondary {
+      background: rgba(255,255,255,0.08); color: #E2E8F0;
+      border: 1px solid var(--border-soft); font-weight: 700;
+    }
+    .gate-btn:active { transform: scale(0.98); }
+
+    .gate-msg {
+      min-height: 18px; margin-top: 8px; font-size: 11.5px; text-align: center;
+      color: var(--gold-soft); font-weight: 700;
+    }
+    .gate-msg.err { color: #FCA5A5; }
+    .gate-msg.ok { color: #86EFAC; }
+
+    /* PIN Pad inside Admin tab */
+    .pin-dots { display: flex; justify-content: center; gap: 14px; margin: 4px 0 10px; }
+    .pin-dot {
+      width: 14px; height: 14px; border-radius: 50%;
+      border: 2px solid var(--gold); background: transparent;
+      transition: transform 0.12s, background 0.12s;
+    }
+    .pin-dot.filled { background: var(--gold); transform: scale(1.12); }
+    .pin-dot.error { border-color: var(--ng); background: var(--ng); }
+    .pin-pad {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+      max-width: 248px; margin: 0 auto;
+    }
+    .pin-btn {
+      height: 46px; border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.07); color: #fff;
+      font-size: 18px; font-weight: 800; cursor: pointer;
+    }
+    .pin-btn:active { background: rgba(212,175,55,0.38); transform: scale(0.95); }
+    .pin-btn.fn { font-size: 12px; color: var(--gold-soft); }
+
+    /* Pending Approval Box */
+    .pending-box {
+      text-align: center; padding: 14px 10px; border-radius: 12px;
+      background: rgba(245,158,11,0.10); border: 1px solid rgba(245,158,11,0.45);
+    }
+    .pending-box h4 { margin: 0 0 6px; color: #FDE68A; font-size: 14px; }
+    .pending-box p { margin: 0 0 10px; font-size: 11.5px; color: #E2E8F0; line-height: 1.5; }
+
+    /* ================= MAIN APP SHELL (HIDDEN UNTIL APPROVED!) ================= */
+    #app-shell { display: none; width: 100%; height: 100%; }
+    #app-shell.authorized { display: block; }
+
+    /* ================= HEADER ================= */
+    #app-header {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+      height: calc(var(--header-h) + var(--safe-top));
+      padding: var(--safe-top) 10px 0;
+      background: linear-gradient(90deg, var(--navy-dark), var(--navy));
+      border-bottom: 1.5px solid var(--gold);
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.35);
+    }
+    .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .brand-icon { width: 32px; height: 32px; border-radius: 7px; flex-shrink: 0; }
+    .brand-text { min-width: 0; }
+    .brand-title { font-size: 13.5px; font-weight: 900; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .brand-sub { font-size: 10px; color: var(--gold-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .header-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .hdr-btn {
+      height: 32px; padding: 0 9px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.08); color: #fff;
+      font-size: 11px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+      position: relative;
+    }
+    .hdr-btn:hover { background: rgba(255,255,255,0.16); }
+    .hdr-btn.gold { background: rgba(212,175,55,0.22); border-color: var(--gold); color: var(--gold-soft); }
+    .hdr-btn.admin-only { display: none; border-color: var(--gold); background: rgba(212,175,55,0.26); color: #FEF08A; }
+    body.is-admin .hdr-btn.admin-only { display: inline-flex; }
+    .badge-count {
+      background: var(--ng); color: #fff; font-size: 9.5px; font-weight: 900;
+      min-width: 16px; height: 16px; border-radius: 99px; padding: 0 4px;
+      display: none; align-items: center; justify-content: center;
+    }
+    .badge-count.show { display: inline-flex; }
+    .hdr-btn.alert-pill { border-color: var(--ok); background: rgba(34,197,94,0.18); color: #BBF7D0; }
+    .hdr-btn.alert-pill.ng { border-color: var(--ng); background: rgba(239,68,68,0.28); color: #FECACA; animation: pulseNg 1.1s infinite; }
+    @keyframes pulseNg { 0%,100% { opacity: 1; } 50% { opacity: 0.55; } }
+
+    /* ================= VIEWPORT ================= */
+    #viewport {
+      position: fixed;
+      top: calc(var(--header-h) + var(--safe-top));
+      left: var(--sidebar-w);
+      right: 0;
+      bottom: calc(var(--timeline-h) + var(--safe-bottom));
+      background: radial-gradient(circle at 55% 32%, #1E2E4A 0%, #0B1322 100%);
+      touch-action: none;
+      transition: left 0.25s ease;
+    }
+    body.sidebar-collapsed #viewport { left: 0; }
+    #viewport canvas { display: block; width: 100% !important; height: 100% !important; touch-action: none; }
+
+    #step-guide-hud {
+      position: absolute; top: 10px; left: 10px; z-index: 20;
+      max-width: min(360px, calc(100% - 20px));
+      background: rgba(12, 22, 39, 0.84);
+      border: 1px solid var(--border);
+      border-radius: 12px; padding: 8px 11px;
+      backdrop-filter: blur(8px);
+      pointer-events: none;
+    }
+    .hud-tag { font-size: 10px; font-weight: 800; color: var(--gold); letter-spacing: 0.04em; }
+    .hud-title { font-size: 12.5px; font-weight: 800; color: #fff; margin: 2px 0; }
+    .hud-desc { font-size: 10.5px; color: #CBD5E1; line-height: 1.4; }
+    .hud-alerts { margin-top: 5px; display: flex; flex-wrap: wrap; gap: 4px; }
+    .alert-chip {
+      font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 99px;
+      background: rgba(239,68,68,0.24); border: 1px solid #EF4444; color: #FECACA;
+    }
+    .alert-chip.ok { background: rgba(34,197,94,0.2); border-color: #22C55E; color: #BBF7D0; }
+
+    #cam-bar {
+      position: absolute; top: 10px; right: 10px; z-index: 20;
+      display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px;
+      max-width: 310px;
+    }
+    .cam-btn {
+      padding: 5px 8px; border-radius: 7px; font-size: 10.5px; font-weight: 700;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(12, 22, 39, 0.82); color: #E2E8F0;
+      cursor: pointer; backdrop-filter: blur(6px);
+    }
+    .cam-btn:hover, .cam-btn.active { background: var(--gold); color: var(--navy-dark); border-color: var(--gold); }
+
+    #kpi-mini {
+      position: absolute; bottom: 10px; right: 10px; z-index: 20;
+      background: rgba(12, 22, 39, 0.82); border: 1px solid var(--border-soft);
+      border-radius: 10px; padding: 6px 10px; font-size: 10.5px; color: #CBD5E1;
+      backdrop-filter: blur(6px); pointer-events: none;
+      display: flex; gap: 10px; align-items: center;
+    }
+    #kpi-mini b { color: var(--gold-soft); font-size: 11.5px; }
+
+    /* ================= SIDEBAR (PC) / BOTTOM SHEET (MOBILE) ================= */
+    #control-panel {
+      position: fixed;
+      top: calc(var(--header-h) + var(--safe-top));
+      left: 0;
+      bottom: calc(var(--timeline-h) + var(--safe-bottom));
+      width: var(--sidebar-w);
+      z-index: 40;
+      background: var(--panel-bg);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      backdrop-filter: blur(12px);
+      transition: transform 0.25s ease;
+    }
+    body.sidebar-collapsed #control-panel { transform: translateX(-100%); }
+
+    .sheet-handle-bar {
+      display: none;
+      padding: 8px 14px 6px;
+      border-bottom: 1px solid var(--border-soft);
+      align-items: center; justify-content: space-between;
+      cursor: pointer; flex-shrink: 0;
+    }
+    .sheet-pill {
+      width: 42px; height: 4px; border-radius: 99px;
+      background: rgba(212, 175, 55, 0.65); margin: 0 auto 4px;
+    }
+
+    .tabs {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      border-bottom: 1px solid var(--border-soft);
+      background: rgba(10, 19, 34, 0.75); flex-shrink: 0;
+    }
+    .tab-btn {
+      padding: 10px 2px; border: none; background: transparent;
+      color: var(--muted); font-size: 11px; font-weight: 700;
+      cursor: pointer; border-bottom: 2.5px solid transparent;
+    }
+    .tab-btn.active { color: var(--gold-soft); border-bottom-color: var(--gold); background: rgba(27,54,93,0.4); }
+
+    .tab-body {
+      flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding: 10px 12px 18px;
+    }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    .sec-card {
+      background: var(--card-bg); border: 1px solid var(--border-soft);
+      border-radius: 10px; padding: 10px; margin-bottom: 10px;
+    }
+    .sec-title {
+      font-size: 11px; font-weight: 800; color: var(--gold);
+      margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between;
+      letter-spacing: 0.03em;
+    }
+
+    .seg-group { display: flex; gap: 4px; flex-wrap: wrap; }
+    .seg-btn {
+      flex: 1; min-width: 46px; padding: 7px 5px; border-radius: 7px;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(15, 23, 42, 0.7); color: #CBD5E1;
+      font-size: 11px; font-weight: 700; cursor: pointer; text-align: center;
+    }
+    .seg-btn.active { background: var(--gold); color: var(--navy-dark); border-color: var(--gold); }
+    .seg-btn.highrise.active { background: #EA580C; color: #fff; border-color: #FB923C; }
+
+    .ctrl-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 8px;
+    }
+    .ctrl-row:last-child { margin-bottom: 0; }
+    .ctrl-label { font-size: 11.5px; color: #E2E8F0; font-weight: 600; }
+    .ctrl-val { font-size: 11.5px; font-weight: 800; color: var(--gold-soft); }
+
+    select.ctrl-select, input.ctrl-input {
+      background: #0F1D33; color: #fff; border: 1px solid var(--border);
+      border-radius: 7px; padding: 6px 8px; font-size: 11.5px; font-weight: 600;
+    }
+    select.ctrl-select { max-width: 185px; }
+    input[type="range"] { width: 100%; accent-color: var(--gold); margin: 4px 0 6px; cursor: pointer; }
+
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 5px 0; border-bottom: 1px dashed rgba(255,255,255,0.08);
+    }
+    .toggle-row:last-child { border-bottom: none; }
+    .switch { position: relative; width: 40px; height: 22px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; inset: 0; background: #334155; border-radius: 99px;
+      cursor: pointer; transition: 0.2s;
+    }
+    .slider:before {
+      content: ""; position: absolute; left: 3px; top: 3px;
+      width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: 0.2s;
+    }
+    .switch input:checked + .slider { background: var(--gold); }
+    .switch input:checked + .slider:before { transform: translateX(18px); background: var(--navy-dark); }
+
+    .calc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .calc-box {
+      background: rgba(10, 19, 34, 0.72); border: 1px solid var(--border-soft);
+      border-radius: 8px; padding: 7px 8px;
+    }
+    .calc-box .k { font-size: 10px; color: var(--muted); }
+    .calc-box .v { font-size: 12.5px; font-weight: 800; color: #fff; margin-top: 2px; }
+    .calc-box .v.ok { color: #4ADE80; }
+    .calc-box .v.ng { color: #F87171; }
+    .calc-box .v.gold { color: var(--gold-soft); }
+
+    /* Saved Site Preset Items */
+    .preset-item {
+      background: rgba(10, 19, 34, 0.78); border: 1px solid var(--border-soft);
+      border-radius: 9px; padding: 8px 10px; margin-bottom: 7px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .preset-info { min-width: 0; }
+    .preset-name { font-size: 12px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .preset-meta { font-size: 10px; color: var(--muted); margin-top: 2px; }
+    .preset-acts { display: flex; gap: 4px; flex-shrink: 0; }
+    .mini-btn {
+      padding: 5px 8px; border-radius: 6px; border: 1px solid var(--border-soft);
+      background: rgba(255,255,255,0.08); color: #fff; font-size: 10.5px; font-weight: 700; cursor: pointer;
+    }
+    .mini-btn.gold { background: var(--gold); color: var(--navy-dark); border-color: var(--gold); }
+    .mini-btn.danger { border-color: rgba(239,68,68,0.5); color: #FCA5A5; }
+    .mini-btn.ok { background: rgba(34,197,94,0.24); border-color: #22C55E; color: #BBF7D0; }
+
+    /* ================= TIMELINE BAR ================= */
+    #timeline-bar {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 45;
+      height: calc(var(--timeline-h) + var(--safe-bottom));
+      padding: 6px 10px calc(6px + var(--safe-bottom));
+      background: rgba(11, 20, 36, 0.96);
+      border-top: 1px solid var(--border);
+      display: flex; align-items: center; gap: 8px;
+      backdrop-filter: blur(12px);
+    }
+    .tl-controls { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .tl-btn {
+      height: 36px; min-width: 34px; padding: 0 9px;
+      border-radius: 9px; border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(27, 54, 93, 0.75); color: #fff;
+      font-size: 12px; font-weight: 800; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    }
+    .tl-btn.primary { background: var(--gold); color: var(--navy-dark); border-color: var(--gold); min-width: 68px; }
+    .tl-slider-wrap { flex: 1; min-width: 70px; display: flex; flex-direction: column; gap: 2px; }
+    .tl-meta { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--gold-soft); font-weight: 700; }
+    #step-slider { margin: 0; width: 100%; }
+    #mobile-drawer-btn { display: none; }
+
+    /* ================= MODALS (REPORT & ADMIN CONSOLE) ================= */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 9000;
+      background: rgba(5, 10, 20, 0.80); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      width: 100%; max-width: 680px; max-height: 86vh;
+      background: #101D33; border: 1.5px solid var(--gold);
+      border-radius: 16px; display: flex; flex-direction: column; overflow: hidden;
+    }
+    .modal-hdr {
+      padding: 12px 16px; background: var(--navy);
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-hdr h3 { margin: 0; font-size: 14px; color: #fff; }
+    .modal-body { padding: 14px 16px; overflow-y: auto; font-size: 12px; }
+    .modal-ftr {
+      padding: 10px 16px; border-top: 1px solid var(--border-soft);
+      display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap;
+      background: rgba(10, 19, 34, 0.85);
+    }
+    .rep-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+    .rep-table th, .rep-table td { border: 1px solid var(--border-soft); padding: 6px 8px; text-align: left; }
+    .rep-table th { background: rgba(27,54,93,0.8); color: var(--gold-soft); font-size: 11px; }
+    .rep-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .user-row {
+      background: rgba(10, 19, 34, 0.78); border: 1px solid var(--border-soft);
+      border-radius: 10px; padding: 10px 12px; margin-bottom: 8px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .status-tag {
+      font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 99px;
+      display: inline-block; margin-left: 6px;
+    }
+    .status-tag.pending { background: rgba(245,158,11,0.22); color: #FDE68A; border: 1px solid #F59E0B; }
+    .status-tag.approved { background: rgba(34,197,94,0.22); color: #BBF7D0; border: 1px solid #22C55E; }
+    .status-tag.blocked { background: rgba(239,68,68,0.22); color: #FECACA; border: 1px solid #EF4444; }
+
+    /* ================= RESPONSIVE MOBILE (<= 900px) ================= */
+    @media (max-width: 900px) {
+      :root { --header-h: 48px; --timeline-h: 66px; }
+      .brand-sub { display: none; }
+      .brand-title { font-size: 13px; }
+      .hdr-btn span.lbl-pc { display: none; }
+      .hdr-btn { padding: 0 7px; height: 30px; font-size: 11px; }
+      #pc-sidebar-toggle { display: none; }
+      #mobile-drawer-btn { display: inline-flex; }
+      #viewport { left: 0 !important; }
+
+      #control-panel {
+        top: auto; left: 0; right: 0; width: 100%;
+        bottom: calc(var(--timeline-h) + var(--safe-bottom));
+        height: 64vh; max-height: 540px;
+        border-right: none; border-top: 2px solid var(--gold);
+        border-radius: 18px 18px 0 0;
+        box-shadow: 0 -12px 36px rgba(0,0,0,0.58);
+        transform: translateY(105%);
+      }
+      body.mobile-sheet-open #control-panel { transform: translateY(0); }
+      .sheet-handle-bar { display: flex; flex-direction: column; }
+
+      #step-guide-hud { top: 8px; left: 8px; right: 8px; max-width: none; padding: 7px 10px; }
+      .hud-desc { display: none; }
+      #cam-bar {
+        top: auto; bottom: 8px; left: 8px; right: 8px; max-width: none;
+        justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto;
+        -webkit-overflow-scrolling: touch; padding-bottom: 2px;
+      }
+      .cam-btn { flex-shrink: 0; padding: 6px 10px; font-size: 11px; }
+      #kpi-mini { display: none; }
+      .tl-btn .tl-lbl { display: none; }
+      .tl-btn { min-width: 34px; padding: 0 8px; }
+      .tl-btn.primary { min-width: 52px; }
+    }
+
+    @media print {
+      body * { visibility: hidden; }
+      #report-modal, #report-modal * { visibility: visible; }
+      #report-modal { position: static; background: #fff; display: block !important; padding: 0; }
+      .modal-box { max-height: none; border: none; background: #fff; color: #111; }
+      .modal-hdr { background: #1B365D !important; color: #fff; }
+      .rep-table th { background: #E2E8F0 !important; color: #111; }
+      .rep-table td, .rep-table th { border-color: #94A3B8; color: #111; }
+      .modal-ftr { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= AUTHENTICATION & APPROVAL GATE ================= -->
+  <div id="auth-gate" role="dialog" aria-modal="true" aria-label="HIROsmart 起動認証">
+    <div class="gate-card">
+      <div class="gate-head">
+        <img src="./icon-192.png" alt="HIROsmart" class="gate-icon" />
+        <div class="gate-title">HIROsmart 起動承認ゲート</div>
+        <div class="gate-sub">スマート足場「スマ足」設計機密保護（NDA対象）</div>
+        <div class="gate-nda">
+          本アプリはスマート足場の特許・意匠および3D設計データの外部流出防止のため、<b>HIROes代表（中井 裕士）による事前承認制</b>です。未承認の端末からは3Dデータおよび設計諸元を一切閲覧できません。
+        </div>
+        <div id="gate-sync-pill" class="sync-pill local">📱 接続確認中...</div>
+      </div>
+
+      <!-- Pending Approval Waiting State (Hidden unless user just requested/pending) -->
+      <div id="gate-pending-view" style="display:none;">
+        <div class="pending-box">
+          <h4>⏳ アクセス承認待ち（審査中）</h4>
+          <p id="pending-detail">申請を受け付けました。代表が承認すると、この画面が自動で解除されます。</p>
+          <button class="gate-btn secondary" id="btn-pending-back">ログイン画面へ戻る</button>
+        </div>
+      </div>
+
+      <!-- Auth Tabs -->
+      <div id="gate-auth-views">
+        <div class="gate-tabs">
+          <button class="gate-tab active" data-gtab="gp-user">ユーザーログイン</button>
+          <button class="gate-tab" data-gtab="gp-reg">新規承認申請</button>
+          <button class="gate-tab" data-gtab="gp-admin">👑 管理者PIN</button>
+        </div>
+
+        <!-- User Login -->
+        <div class="gate-pane active" id="gp-user">
+          <div class="field">
+            <label>ユーザーID（半角英数字）</label>
+            <input type="text" id="login-uid" autocomplete="username" placeholder="例: tanaka01" />
+          </div>
+          <div class="field">
+            <label>パスワード</label>
+            <input type="password" id="login-pw" autocomplete="current-password" placeholder="パスワードを入力" />
+          </div>
+          <button class="gate-btn" id="btn-user-login">ログイン（自分の全デバイスと同期）</button>
+          <div style="font-size:10.5px;color:var(--muted);margin-top:8px;line-height:1.45;">
+            ※承認済みアカウントでログインすると、ご自身のiPhone・iPad・PC間で保存した現場設定のみ自動同期されます（他ユーザーや管理者とは共有されません）。
+          </div>
+        </div>
+
+        <!-- New User Registration (Approval Request) -->
+        <div class="gate-pane" id="gp-reg">
+          <div class="field">
+            <label>希望ユーザーID（半角英数字 3〜20文字）</label>
+            <input type="text" id="reg-uid" placeholder="例: sato_ur" />
+          </div>
+          <div class="field">
+            <label>お名前</label>
+            <input type="text" id="reg-name" placeholder="例: 佐藤 健一" />
+          </div>
+          <div class="field">
+            <label>会社名・所属</label>
+            <input type="text" id="reg-company" placeholder="例: ○○建設株式会社" />
+          </div>
+          <div class="field">
+            <label>パスワード（4文字以上）</label>
+            <input type="password" id="reg-pw" placeholder="任意のパスワード" />
+          </div>
+          <button class="gate-btn" id="btn-user-reg">代表へアクセス承認申請を送信</button>
+        </div>
+
+        <!-- Admin PIN Login -->
+        <div class="gate-pane" id="gp-admin">
+          <div style="text-align:center;font-size:11px;color:var(--gold-soft);margin-bottom:6px;">
+            HIROes管理者用 4桁PINを入力（全デバイス同期対応）
+          </div>
+          <div class="pin-dots" id="pin-dots">
+            <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
+          </div>
+          <div class="pin-pad" id="pin-pad">
+            <button class="pin-btn" data-k="1">1</button>
+            <button class="pin-btn" data-k="2">2</button>
+            <button class="pin-btn" data-k="3">3</button>
+            <button class="pin-btn" data-k="4">4</button>
+            <button class="pin-btn" data-k="5">5</button>
+            <button class="pin-btn" data-k="6">6</button>
+            <button class="pin-btn" data-k="7">7</button>
+            <button class="pin-btn" data-k="8">8</button>
+            <button class="pin-btn" data-k="9">9</button>
+            <button class="pin-btn fn" data-k="C">クリア</button>
+            <button class="pin-btn" data-k="0">0</button>
+            <button class="pin-btn fn" data-k="BS">⌫</button>
+          </div>
+          <div style="text-align:center;font-size:10px;color:var(--muted);margin-top:8px;">初期管理者PIN: 1900（承認管理から変更可）</div>
+        </div>
+
+        <div class="gate-msg" id="gate-msg"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MAIN APP SHELL (ONLY SHOWN AFTER APPROVAL/LOGIN) ================= -->
+  <div id="app-shell">
+    <header id="app-header">
+      <div class="brand">
+        <img src="./icon-192.png" alt="HIROsmart" class="brand-icon" />
+        <div class="brand-text">
+          <div class="brand-title">HIROsmart｜UR団地1棟3D</div>
+          <div class="brand-sub" id="hdr-user-meta">ログイン中...</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="pc-sidebar-toggle" class="hdr-btn" title="パネル開閉">☰ <span class="lbl-pc">設定</span></button>
+        <button id="btn-admin-console" class="hdr-btn admin-only" title="承認管理">👑 <span class="lbl-pc">承認管理</span><span id="pending-badge" class="badge-count">0</span></button>
+        <button id="diag-status-btn" class="hdr-btn alert-pill" title="安全・構造診断">✔ <span class="lbl-pc">診断OK</span></button>
+        <button id="btn-png" class="hdr-btn gold" title="計画書用PNG保存">📷 <span class="lbl-pc">PNG</span></button>
+        <button id="btn-report" class="hdr-btn" title="数量・構造計算レポート">📊 <span class="lbl-pc">拾出</span></button>
+        <button id="btn-logout" class="hdr-btn" title="ログアウト・ロック">🔒</button>
+      </div>
+    </header>
+
+    <aside id="control-panel">
+      <div class="sheet-handle-bar" id="sheet-close-bar">
+        <div class="sheet-pill"></div>
+        <div style="width:100%;display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:12px;font-weight:800;color:var(--gold-soft);">⚙ HIROsmart 設定・同期パネル</span>
+          <span style="font-size:11px;color:var(--muted);">タップで閉じる ▼</span>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="tab-basic">施工・基本</button>
+        <button class="tab-btn" data-tab="tab-ur">UR・壁繋ぎ</button>
+        <button class="tab-btn" data-tab="tab-calc">構造・表示</button>
+        <button class="tab-btn" data-tab="tab-sync">☁ マイ現場</button>
+      </div>
+
+      <div class="tab-body">
+        <!-- TAB 1: BASIC -->
+        <div class="tab-pane active" id="tab-basic">
+          <div class="sec-card">
+            <div class="sec-title">
+              <span>段数・高さモード（1段=1.9m）</span>
+              <span id="lbl-height-badge">9.5m</span>
+            </div>
+            <div class="seg-group" id="tier-btns">
+              <button class="seg-btn" data-tiers="1">1段</button>
+              <button class="seg-btn" data-tiers="2">2段</button>
+              <button class="seg-btn" data-tiers="3">3段</button>
+              <button class="seg-btn" data-tiers="4">4段</button>
+              <button class="seg-btn active" data-tiers="5">5段</button>
+              <button class="seg-btn highrise" data-tiers="24">24段(45.6m)</button>
+            </div>
+          </div>
+
+          <div class="sec-card">
+            <div class="sec-title"><span>UR団地1棟レイアウト（L字＆階段室）</span></div>
+            <div class="ctrl-row">
+              <span class="ctrl-label">階段室出っ張り（中央3列目）</span>
+              <select class="ctrl-select" id="sel-stair-mode">
+                <option value="crank">出っ張り+600｜クランク追従</option>
+                <option value="straight">出っ張り+600｜通り芯一直線</option>
+                <option value="flat">フラット壁面（出っ張りなし）</option>
+              </select>
+            </div>
+            <div class="toggle-row">
+              <span class="ctrl-label">L字出隅コーナー＋東側妻面2列</span>
+              <label class="switch"><input type="checkbox" id="chk-lcorner" checked><span class="slider"></span></label>
+            </div>
+            <div class="ctrl-row" style="margin-top:8px;">
+              <span class="ctrl-label">土間条件（基礎パターン）</span>
+              <select class="ctrl-select" id="sel-base">
+                <option value="slab">①土間コン（ベース直置）</option>
+                <option value="pad">②砕石・アスファルト（敷板）</option>
+                <option value="step">③段差・スロープ（高低調整）</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="sec-card">
+            <div class="sec-title"><span>スマ足 独自機構（腕木・手すり・踏板）</span></div>
+            <div class="ctrl-row">
+              <span class="ctrl-label">腕木仕様</span>
+              <select class="ctrl-select" id="sel-arm">
+                <option value="std">標準腕木（±0mm）</option>
+                <option value="high">ハイ腕木（+237.5mm 笠木回避）</option>
+              </select>
+            </div>
+            <div class="ctrl-row">
+              <span class="ctrl-label">先行手すり 上弦高さ</span>
+              <select class="ctrl-select" id="sel-hr-top">
+                <option value="1125">1,125mm（ハイ腕木850mm適合）</option>
+                <option value="1100">1,100mm（標準仕様・要確認）</option>
+              </select>
+            </div>
+            <div class="ctrl-row" style="margin-bottom:2px;">
+              <span class="ctrl-label">スライド踏板 引出し</span>
+              <span class="ctrl-val" id="val-slide">100 mm</span>
+            </div>
+            <input type="range" id="rng-slide" min="0" max="200" step="50" value="100" />
+            <div class="ctrl-row" style="margin-bottom:2px;">
+              <span class="ctrl-label">案2クサビ 打込み</span>
+              <span class="ctrl-val" id="val-wedge">100 %</span>
+            </div>
+            <input type="range" id="rng-wedge" min="0" max="100" step="10" value="100" />
+          </div>
+        </div>
+
+        <!-- TAB 2: UR SPECS & WALL TIES -->
+        <div class="tab-pane" id="tab-ur">
+          <div class="sec-card">
+            <div class="sec-title"><span>UR標準 養生・昇降・開口防護</span></div>
+            <div class="toggle-row">
+              <span class="ctrl-label">UR両巾木（外側＋内側）</span>
+              <label class="switch"><input type="checkbox" id="chk-dual-tb" checked><span class="slider"></span></label>
+            </div>
+            <div class="toggle-row">
+              <span class="ctrl-label">昇降階段（ジグザグ配置＋手すり）</span>
+              <label class="switch"><input type="checkbox" id="chk-stair" checked><span class="slider"></span></label>
+            </div>
+            <div class="toggle-row">
+              <span class="ctrl-label">妻面養生（両端手すり・巾木・折返し）</span>
+              <label class="switch"><input type="checkbox" id="chk-gable" checked><span class="slider"></span></label>
+            </div>
+            <div class="toggle-row">
+              <span class="ctrl-label">出入口 張り枠＋上方落下防止</span>
+              <label class="switch"><input type="checkbox" id="chk-bridging" checked><span class="slider"></span></label>
+            </div>
+            <div class="ctrl-row" style="margin-top:8px;">
+              <span class="ctrl-label">防炎外部シート種別</span>
+              <select class="ctrl-select" id="sel-sheet">
+                <option value="mesh">防炎メッシュ（充実率0.65）</option>
+                <option value="flame">防炎シート（充実率0.85）</option>
+                <option value="sound">防音シート（充実率1.00）</option>
+                <option value="none">シートなし（骨組0.30）</option>
+              </select>
+            </div>
+            <div class="ctrl-row" style="margin-bottom:2px;">
+              <span class="ctrl-label">外部シート透過度</span>
+              <span class="ctrl-val" id="val-sheet-op">35 %</span>
+            </div>
+            <input type="range" id="rng-sheet-op" min="10" max="85" step="5" value="35" />
+          </div>
+
+          <div class="sec-card">
+            <div class="sec-title"><span>10m以下 朝顔 ＆ 躯体離隔300mm超</span></div>
+            <div class="toggle-row">
+              <span class="ctrl-label">朝顔設置（900mm・上向き25°）</span>
+              <label class="switch"><input type="checkbox" id="chk-asagao" checked><span class="slider"></span></label>
+            </div>
+            <div class="ctrl-row" style="margin-top:6px;">
+              <span class="ctrl-label">朝顔 設置段数</span>
+              <select class="ctrl-select" id="sel-asagao-tier">
+                <option value="1">1段目（GL+1.9m）</option>
+                <option value="2" selected>2段目（GL+3.8m）</option>
+                <option value="3">3段目（GL+5.7m）</option>
+                <option value="4">4段目（GL+7.6m）</option>
+                <option value="5">5段目（GL+9.5m）</option>
+              </select>
+            </div>
+            <div class="ctrl-row" style="margin-bottom:2px;">
+              <span class="ctrl-label">基本 躯体離隔距離</span>
+              <span class="ctrl-val" id="val-gap">200 mm</span>
+            </div>
+            <input type="range" id="rng-gap" min="150" max="550" step="50" value="200" />
+            <div class="toggle-row">
+              <span class="ctrl-label">離隔300mm超 ラッセルネット＆ブラケット</span>
+              <label class="switch"><input type="checkbox" id="chk-raschel" checked><span class="slider"></span></label>
+            </div>
+          </div>
+
+          <div class="sec-card">
+            <div class="sec-title"><span>壁つなぎ設計（無穿孔RC腰壁挟込）</span></div>
+            <div class="ctrl-row">
+              <span class="ctrl-label">垂直ピッチ（上限5.0m）</span>
+              <select class="ctrl-select" id="sel-wt-v">
+                <option value="1">1層（1.9m）</option>
+                <option value="2" selected>2層（3.8m・標準）</option>
+              </select>
+            </div>
+            <div class="ctrl-row">
+              <span class="ctrl-label">水平ピッチ（上限5.5m）</span>
+              <select class="ctrl-select" id="sel-wt-h">
+                <option value="1">1スパン（1.8m）</option>
+                <option value="2" selected>2スパン（3.6m・標準）</option>
+                <option value="3">3スパン（5.4m）</option>
+              </select>
+            </div>
+            <div class="ctrl-row">
+              <span class="ctrl-label">基準設計風圧 p</span>
+              <select class="ctrl-select" id="sel-wind">
+                <option value="0.8">0.8 kN/m²（市街地）</option>
+                <option value="1.2" selected>1.2 kN/m²（標準）</option>
+                <option value="1.5">1.5 kN/m²（強風・高層）</option>
+              </select>
+            </div>
+            <div class="ctrl-row">
+              <span class="ctrl-label">壁つなぎ許容耐力</span>
+              <select class="ctrl-select" id="sel-tie-allow">
+                <option value="7.9">7.9 kN（一般仮設規格）</option>
+                <option value="12.0" selected>12.0 kN（UR強化型）</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: CALCULATION & DISPLAY -->
+        <div class="tab-pane" id="tab-calc">
+          <div class="sec-card">
+            <div class="sec-title"><span>リアルタイム構造・法規診断</span></div>
+            <div class="calc-grid">
+              <div class="calc-box">
+                <div class="k">実効手すり上弦</div>
+                <div class="v ok" id="kpi-hr">1,101.7 mm</div>
+              </div>
+              <div class="calc-box">
+                <div class="k">壁つなぎ負担面積 A</div>
+                <div class="v gold" id="kpi-area">13.68 m²</div>
+              </div>
+              <div class="calc-box">
+                <div class="k">実効水平反力 H_eff</div>
+                <div class="v ok" id="kpi-heff">10.67 kN</div>
+              </div>
+              <div class="calc-box">
+                <div class="k">支柱最大軸力 / 細長比</div>
+                <div class="v ok" id="kpi-axial">2.48 kN / λ112.9</div>
+              </div>
+              <div class="calc-box">
+                <div class="k">総鋼材・シート重量</div>
+                <div class="v gold" id="kpi-weight">1,420 kg</div>
+              </div>
+              <div class="calc-box">
+                <div class="k">概算原価（標準換算）</div>
+                <div class="v gold" id="kpi-cost">¥964,000</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sec-card">
+            <div class="sec-title"><span>3D表示モード ＆ 建物表示</span></div>
+            <div class="seg-group" id="disp-btns" style="margin-bottom:8px;">
+              <button class="seg-btn active" data-disp="solid">ソリッド</button>
+              <button class="seg-btn" data-disp="xray">半透明X-Ray</button>
+              <button class="seg-btn" data-disp="wire">ワイヤー</button>
+            </div>
+            <div class="toggle-row">
+              <span class="ctrl-label">UR団地 建物（RC腰壁・笠木）</span>
+              <label class="switch"><input type="checkbox" id="chk-bldg" checked><span class="slider"></span></label>
+            </div>
+            <div class="toggle-row">
+              <span class="ctrl-label">壁つなぎ部材（3D表示）</span>
+              <label class="switch"><input type="checkbox" id="chk-wt-vis" checked><span class="slider"></span></label>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: PER-USER CROSS-DEVICE SYNC & SITE PRESETS -->
+        <div class="tab-pane" id="tab-sync">
+          <div class="sec-card">
+            <div class="sec-title">
+              <span>アカウント ＆ 自分のデバイス間同期</span>
+              <span id="sync-status-tag" style="font-size:10px;color:#86EFAC;">同期待機</span>
+            </div>
+            <div style="font-size:11.5px;line-height:1.5;color:#E2E8F0;" id="acct-summary-box">
+              アカウント読込中...
+            </div>
+            <div style="font-size:10px;color:var(--muted);margin-top:6px;">
+              ※このデータは<b>ご自身のアカウント専用</b>です。他のユーザーや管理者とは一切共有されず、ご自身のiPhone・iPad・PC間でのみ自動同期されます。
+            </div>
+          </div>
+
+          <div class="sec-card">
+            <div class="sec-title"><span>現在の3D設定を「マイ現場」に保存</span></div>
+            <div class="ctrl-row">
+              <input type="text" class="ctrl-input" id="inp-preset-name" placeholder="例: 住吉団地 3号棟（階段室クランク）" style="flex:1;" />
+            </div>
+            <button class="gate-btn" id="btn-save-preset" style="padding:8px;font-size:12px;">＋ 現在の3D設定を保存（全端末へ同期）</button>
+          </div>
+
+          <div class="sec-card">
+            <div class="sec-title">
+              <span>保存済みマイ現場リスト</span>
+              <span id="preset-count-lbl">0件</span>
+            </div>
+            <div id="preset-list"></div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <main id="viewport">
+      <div id="step-guide-hud">
+        <div class="hud-tag" id="hud-tag">STEP 25 / 25｜施工完了</div>
+        <div class="hud-title" id="hud-title">全5段（GL+9.5m）UR団地1棟 組立完了</div>
+        <div class="hud-desc" id="hud-desc">南面5列＋階段室クランク＋L字出隅＋東側妻面2列まで、先行手すり・両巾木・防炎シートを段別に施工済み。</div>
+        <div class="hud-alerts" id="hud-alerts"></div>
+      </div>
+
+      <div id="cam-bar">
+        <button class="cam-btn active" data-cam="iso">全体俯瞰</button>
+        <button class="cam-btn" data-cam="stair">階段室UP</button>
+        <button class="cam-btn" data-cam="corner">L字出隅UP</button>
+        <button class="cam-btn" data-cam="balcony">笠木＆壁繋UP</button>
+        <button class="cam-btn" data-cam="joint">案2緊結UP</button>
+        <button class="cam-btn" data-cam="front">南面正面</button>
+        <button class="cam-btn" data-cam="top">平面図</button>
+      </div>
+
+      <div id="kpi-mini">
+        <span>高さ <b id="mini-h">9.5m</b></span>
+        <span>反力 <b id="mini-heff">10.7kN</b></span>
+        <span>上弦 <b id="mini-hr">1102mm</b></span>
+      </div>
+    </main>
+
+    <footer id="timeline-bar">
+      <div class="tl-controls">
+        <button class="tl-btn" id="mobile-drawer-btn" title="設定パネルを開く">⚙</button>
+        <button class="tl-btn primary" id="btn-play">▶ <span class="tl-lbl">再生</span></button>
+        <button class="tl-btn" id="btn-rev" title="解体（逆再生）">◀ <span class="tl-lbl">解体</span></button>
+        <button class="tl-btn" id="btn-prev" title="1工程戻る">⏮</button>
+        <button class="tl-btn" id="btn-next" title="1工程進む">⏭</button>
+      </div>
+      <div class="tl-slider-wrap">
+        <div class="tl-meta">
+          <span id="tl-step-label">工程 25 / 25</span>
+          <span id="tl-tier-label">5段完了</span>
+        </div>
+        <input type="range" id="step-slider" min="0" max="25" value="25" />
+      </div>
+    </footer>
+  </div>
+
+  <!-- ================= REPORT MODAL ================= -->
+  <div id="report-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-hdr">
+        <h3>HIROsmart｜部材数量・構造診断レポート</h3>
+        <button class="hdr-btn" id="btn-close-report">✕ 閉じる</button>
+      </div>
+      <div class="modal-body" id="report-content"></div>
+      <div class="modal-ftr">
+        <button class="hdr-btn gold" id="btn-csv">⬇ CSVダウンロード</button>
+        <button class="hdr-btn" id="btn-print">🖨 印刷 / PDF保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= ADMIN APPROVAL CONSOLE MODAL ================= -->
+  <div id="admin-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-hdr">
+        <h3>👑 HIROsmart 管理者コンソール（承認管理・PIN設定）</h3>
+        <button class="hdr-btn" id="btn-close-admin">✕ 閉じる</button>
+      </div>
+      <div class="modal-body">
+        <div class="sec-card">
+          <div class="sec-title"><span>管理者PIN変更（全デバイス即時同期）</span></div>
+          <div class="ctrl-row">
+            <input type="tel" class="ctrl-input" id="inp-admin-pin" maxlength="4" pattern="[0-9]*" placeholder="新4桁PIN（半角数字）" style="flex:1;" />
+            <button class="mini-btn gold" id="btn-update-admin-pin" style="padding:7px 12px;">PINを更新</button>
+          </div>
+          <div style="font-size:10.5px;color:var(--muted);margin-top:4px;">
+            ※管理者のマイ現場データとPINはFirebase経由で管理者ご自身の全デバイスに同期されます。他ユーザーのマイ現場データは完全分離されています。
+          </div>
+        </div>
+
+        <div class="sec-card">
+          <div class="sec-title">
+            <span>ユーザー承認申請・アカウント一覧</span>
+            <span id="admin-user-count">0名</span>
+          </div>
+          <div id="admin-user-list"></div>
+        </div>
+      </div>
+      <div class="modal-ftr">
+        <button class="hdr-btn" id="btn-close-admin-2">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    /* =========================================================================
+       1. CRYPTO HASHING & STORAGE ADAPTER (Firebase RTDB + Local Fallback)
+       ========================================================================= */
+    async function sha256(str) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    const DEFAULT_ADMIN_PIN = '1900';
+    const ROOT_PREFIX = 'hirosmart_v1';
+    const LOCAL_DB_KEY = 'hirosmart_local_db_v1';
+    const SESSION_KEY = 'hirosmart_session_v1';
+
+    let dbMode = 'local'; // 'firebase' | 'local'
+    let fbDb = null;
+    let fbMod = null;
+
+    function getLocalDB() {
+      try {
+        const raw = localStorage.getItem(LOCAL_DB_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return { config: {}, users: {}, workspaces: {} };
+    }
+    function setLocalDB(data) {
+      localStorage.setItem(LOCAL_DB_KEY, JSON.stringify(data));
+    }
+
+    async function initStorage() {
+      const cfg = window.HIROSMART_FIREBASE_CONFIG || {};
+      const pill = document.getElementById('gate-sync-pill');
+      if (cfg.apiKey && cfg.databaseURL) {
+        try {
+          const appMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
+          fbMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js');
+          const app = appMod.initializeApp(cfg);
+          fbDb = fbMod.getDatabase(app);
+          dbMode = 'firebase';
+          pill.textContent = '☁ Firebase同期有効（全デバイス連携・遠隔承認OK）';
+          pill.classList.remove('local');
+          return;
+        } catch (err) {
+          console.error('Firebase init failed, falling back to local:', err);
+        }
+      }
+      dbMode = 'local';
+      pill.textContent = '📱 ローカルモード（firebase-config.js設定で全端末同期）';
+      pill.classList.add('local');
+    }
+
+    async function dbGet(path) {
+      if (dbMode === 'firebase') {
+        const snap = await fbMod.get(fbMod.ref(fbDb, `${ROOT_PREFIX}/${path}`));
+        return snap.exists() ? snap.val() : null;
+      }
+      const db = getLocalDB();
+      const parts = path.split('/').filter(Boolean);
+      let cur = db;
+      for (const p of parts) {
+        if (cur == null || typeof cur !== 'object') return null;
+        cur = cur[p];
+      }
+      return cur ?? null;
+    }
+
+    async function dbSet(path, val) {
+      if (dbMode === 'firebase') {
+        await fbMod.set(fbMod.ref(fbDb, `${ROOT_PREFIX}/${path}`), val);
+        return;
+      }
+      const db = getLocalDB();
+      const parts = path.split('/').filter(Boolean);
+      let cur = db;
+      for (let i = 0; i < parts.length - 1; i++) {
+        if (!cur[parts[i]] || typeof cur[parts[i]] !== 'object') cur[parts[i]] = {};
+        cur = cur[parts[i]];
+      }
+      cur[parts[parts.length - 1]] = val;
+      setLocalDB(db);
+    }
+
+    async function dbRemove(path) {
+      if (dbMode === 'firebase') {
+        await fbMod.remove(fbMod.ref(fbDb, `${ROOT_PREFIX}/${path}`));
+        return;
+      }
+      const db = getLocalDB();
+      const parts = path.split('/').filter(Boolean);
+      let cur = db;
+      for (let i = 0; i < parts.length - 1; i++) {
+        if (!cur[parts[i]]) return;
+        cur = cur[parts[i]];
+      }
+      delete cur[parts[parts.length - 1]];
+      setLocalDB(db);
+    }
+
+    function dbWatch(path, cb) {
+      if (dbMode === 'firebase') {
+        const r = fbMod.ref(fbDb, `${ROOT_PREFIX}/${path}`);
+        const unsub = fbMod.onValue(r, (snap) => cb(snap.exists() ? snap.val() : null));
+        return () => unsub();
+      }
+      // Local mode: invoke immediately once
+      dbGet(path).then(cb);
+      return () => {};
+    }
+
+    /* =========================================================================
+       2. AUTHENTICATION, APPROVAL GATE & PER-USER SESSION MANAGEMENT
+       ========================================================================= */
+    let currentSession = null; // { role: 'admin'|'user', uid: 'admin_owner'|userId, displayName, company }
+    let activeUnsubs = [];
+    let pendingWatchUnsub = null;
+    let pinEntry = '';
+    let isRemoteApplying = false;
+    let syncSaveTimer = null;
+
+    function clearAllWatchers() {
+      activeUnsubs.forEach(fn => { try { fn(); } catch (e) {} });
+      activeUnsubs = [];
+      if (pendingWatchUnsub) { try { pendingWatchUnsub(); } catch (e) {} pendingWatchUnsub = null; }
+    }
+
+    function setGateMsg(text, type = '') {
+      const el = document.getElementById('gate-msg');
+      el.textContent = text;
+      el.className = `gate-msg ${type}`;
+    }
+
+    async function getAdminPinHash() {
+      const h = await dbGet('config/adminPinHash');
+      if (h) return h;
+      return await sha256(DEFAULT_ADMIN_PIN);
+    }
+
+    // Gate Tab Switching
+    document.querySelectorAll('.gate-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.gate-tab').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.gate-pane').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.gtab).classList.add('active');
+        setGateMsg('');
+      });
+    });
+
+    // Admin PIN Pad
+    function renderPinDots(isErr = false) {
+      document.querySelectorAll('#pin-dots .pin-dot').forEach((d, i) => {
+        d.classList.toggle('filled', i < pinEntry.length);
+        d.classList.toggle('error', isErr);
+      });
+    }
+
+    document.getElementById('pin-pad').addEventListener('click', async (e) => {
+      const btn = e.target.closest('.pin-btn');
+      if (!btn) return;
+      const k = btn.dataset.k;
+      setGateMsg('');
+      if (k === 'C') { pinEntry = ''; renderPinDots(); return; }
+      if (k === 'BS') { pinEntry = pinEntry.slice(0, -1); renderPinDots(); return; }
+      if (pinEntry.length >= 4) return;
+      pinEntry += k;
+      renderPinDots();
+      if (pinEntry.length === 4) {
+        const enteredHash = await sha256(pinEntry);
+        const targetHash = await getAdminPinHash();
+        if (enteredHash === targetHash) {
+          setGateMsg('管理者認証OK：起動しています...', 'ok');
+          const sess = { role: 'admin', uid: 'admin_owner', displayName: 'HIROes 代表（管理者）', company: 'HIROes' };
+          setTimeout(() => enterAuthorizedApp(sess), 140);
+        } else {
+          setGateMsg('管理者PINが一致しません（初期値: 1900）', 'err');
+          renderPinDots(true);
+          setTimeout(() => { pinEntry = ''; renderPinDots(false); }, 420);
+        }
+      }
+    });
+
+    // User Registration (Approval Request)
+    document.getElementById('btn-user-reg').addEventListener('click', async () => {
+      const uid = document.getElementById('reg-uid').value.trim().toLowerCase();
+      const name = document.getElementById('reg-name').value.trim();
+      const company = document.getElementById('reg-company').value.trim();
+      const pw = document.getElementById('reg-pw').value;
+
+      if (!/^[a-z0-9_-]{3,20}$/.test(uid)) {
+        setGateMsg('ユーザーIDは半角英数字3〜20文字で入力してください', 'err'); return;
+      }
+      if (uid === 'admin' || uid === 'admin_owner') {
+        setGateMsg('このユーザーIDは予約済みのため使用できません', 'err'); return;
+      }
+      if (!name) { setGateMsg('お名前を入力してください', 'err'); return; }
+      if (pw.length < 4) { setGateMsg('パスワードは4文字以上で設定してください', 'err'); return; }
+
+      const existing = await dbGet(`users/${uid}/profile`);
+      if (existing) {
+        setGateMsg('そのユーザーIDは既に登録されています', 'err'); return;
+      }
+
+      const pwHash = await sha256(pw);
+      const profile = {
+        userId: uid,
+        displayName: name,
+        company: company || '未記入',
+        pwHash,
+        status: 'pending',
+        requestedAt: Date.now(),
+        approvedAt: null,
+        lastLoginAt: null
+      };
+      await dbSet(`users/${uid}/profile`, profile);
+      showPendingScreen(uid, name);
+    });
+
+    // User Login
+    document.getElementById('btn-user-login').addEventListener('click', async () => {
+      const uid = document.getElementById('login-uid').value.trim().toLowerCase();
+      const pw = document.getElementById('login-pw').value;
+      if (!uid || !pw) { setGateMsg('ユーザーIDとパスワードを入力してください', 'err'); return; }
+
+      const profile = await dbGet(`users/${uid}/profile`);
+      if (!profile) { setGateMsg('登録が見つかりません。「新規承認申請」から申請してください。', 'err'); return; }
+
+      const pwHash = await sha256(pw);
+      if (profile.pwHash !== pwHash) { setGateMsg('パスワードが正しくありません', 'err'); return; }
+
+      if (profile.status === 'pending') {
+        showPendingScreen(uid, profile.displayName);
+        return;
+      }
+      if (profile.status === 'blocked') {
+        setGateMsg('このアカウントは現在アクセス停止中です。管理者へお問い合わせください。', 'err');
+        return;
+      }
+
+      await dbSet(`users/${uid}/profile/lastLoginAt`, Date.now());
+      enterAuthorizedApp({
+        role: 'user',
+        uid: profile.userId,
+        displayName: profile.displayName,
+        company: profile.company || ''
+      });
+    });
+
+    function showPendingScreen(uid, name) {
+      document.getElementById('gate-auth-views').style.display = 'none';
+      document.getElementById('gate-pending-view').style.display = 'block';
+      document.getElementById('pending-detail').innerHTML =
+        `<b>${escapeHtml(name)}（ID: ${escapeHtml(uid)}）</b>さんの承認申請を送信しました。<br>HIROes代表が承認すると、自動的にアプリが起動します。`;
+
+      if (pendingWatchUnsub) pendingWatchUnsub();
+      pendingWatchUnsub = dbWatch(`users/${uid}/profile`, (prof) => {
+        if (!prof) return;
+        if (prof.status === 'approved') {
+          if (pendingWatchUnsub) { pendingWatchUnsub(); pendingWatchUnsub = null; }
+          enterAuthorizedApp({
+            role: 'user',
+            uid: prof.userId,
+            displayName: prof.displayName,
+            company: prof.company || ''
+          });
+        } else if (prof.status === 'blocked') {
+          document.getElementById('pending-detail').innerHTML =
+            `アクセス申請は保留・停止されました。HIROes代表までご連絡ください。`;
+        }
+      });
+    }
+
+    document.getElementById('btn-pending-back').addEventListener('click', () => {
+      if (pendingWatchUnsub) { pendingWatchUnsub(); pendingWatchUnsub = null; }
+      document.getElementById('gate-pending-view').style.display = 'none';
+      document.getElementById('gate-auth-views').style.display = 'block';
+      setGateMsg('');
+    });
+
+    function escapeHtml(s) {
+      return String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function logoutApp(reasonMsg = '') {
+      clearAllWatchers();
+      currentSession = null;
+      sessionStorage.removeItem(SESSION_KEY);
+      document.body.classList.remove('is-admin', 'mobile-sheet-open');
+      document.getElementById('app-shell').classList.remove('authorized');
+      document.getElementById('auth-gate').classList.remove('hidden');
+      document.getElementById('gate-pending-view').style.display = 'none';
+      document.getElementById('gate-auth-views').style.display = 'block';
+      pinEntry = '';
+      renderPinDots(false);
+      setGateMsg(reasonMsg || 'ログアウトしました', reasonMsg ? 'err' : '');
+    }
+
+    document.getElementById('btn-logout').addEventListener('click', () => logoutApp('ロックしました'));
+
+    /* =========================================================================
+       3. AUTHORIZED APP ENTRY + STRICT PER-USER CROSS-DEVICE SYNC
+       ========================================================================= */
+    let threeReady = false;
+
+    async function enterAuthorizedApp(sess) {
+      clearAllWatchers();
+      currentSession = sess;
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(sess));
+
+      document.getElementById('auth-gate').classList.add('hidden');
+      document.getElementById('app-shell').classList.add('authorized');
+      document.body.classList.toggle('is-admin', sess.role === 'admin');
+
+      const modeLabel = (dbMode === 'firebase') ? '☁ クラウド同期ON' : '📱 ローカル保存';
+      document.getElementById('hdr-user-meta').textContent = `${sess.displayName}｜${modeLabel}`;
+      document.getElementById('acct-summary-box').innerHTML = `
+        <b>利用者：</b>${escapeHtml(sess.displayName)}（${sess.role === 'admin' ? '管理者PIN' : 'ID: ' + escapeHtml(sess.uid)}）<br>
+        <b>同期範囲：</b>${sess.role === 'admin' ? '管理者の全デバイス間のみ同期' : 'ご自身の全デバイス間のみ同期'}<br>
+        <b>接続先：</b>${dbMode === 'firebase' ? 'Firebase Realtime Database（リアルタイム）' : 'ローカルブラウザ（firebase-config.js未設定）'}
+      `;
+
+      // Initialize 3D Engine ONLY AFTER AUTHORIZATION!
+      if (!threeReady) {
+        initThreeEngine();
+        threeReady = true;
+      } else {
+        onResize();
+      }
+
+      // 1) Watch user's own approval status (if normal user -> instant remote revoke!)
+      if (sess.role === 'user') {
+        activeUnsubs.push(dbWatch(`users/${sess.uid}/profile`, (prof) => {
+          if (!prof || prof.status !== 'approved') {
+            logoutApp('管理者によりアクセスが停止されました');
+          }
+        }));
+      }
+
+      // 2) Watch user's OWN workspace lastState (syncs seamlessly across iPhone / iPad / PC!)
+      const wsPath = `workspaces/${sess.uid}`;
+      activeUnsubs.push(dbWatch(`${wsPath}/lastState`, (remoteState) => {
+        if (!remoteState) return;
+        isRemoteApplying = true;
+        applyStateFromObject(remoteState);
+        isRemoteApplying = false;
+        setSyncTag('☁ 他端末と同期済');
+      }));
+
+      // 3) Watch user's OWN saved site presets ("マイ現場")
+      activeUnsubs.push(dbWatch(`${wsPath}/presets`, (presetsObj) => {
+        renderPresetList(presetsObj || {});
+      }));
+
+      // 4) If Admin, watch user approval list in real time
+      if (sess.role === 'admin') {
+        activeUnsubs.push(dbWatch('users', (usersObj) => {
+          renderAdminUsers(usersObj || {});
+        }));
+      }
+    }
+
+    function setSyncTag(txt) {
+      const el = document.getElementById('sync-status-tag');
+      if (el) el.textContent = txt;
+    }
+
+    function scheduleAutoSyncState() {
+      if (!currentSession || isRemoteApplying) return;
+      setSyncTag('同期中...');
+      clearTimeout(syncSaveTimer);
+      syncSaveTimer = setTimeout(async () => {
+        if (!currentSession) return;
+        const payload = exportSyncableState();
+        await dbSet(`workspaces/${currentSession.uid}/lastState`, payload);
+        setSyncTag(dbMode === 'firebase' ? '☁ 全端末へ同期済' : '📱 ローカル保存済');
+      }, 450);
+    }
+
+    /* =========================================================================
+       4. ADMIN APPROVAL CONSOLE LOGIC
+       ========================================================================= */
+    let cachedUsersObj = {};
+
+    function renderAdminUsers(usersObj) {
+      cachedUsersObj = usersObj || {};
+      const entries = Object.values(cachedUsersObj).map(u => u && u.profile).filter(Boolean);
+      entries.sort((a, b) => {
+        const ord = { pending: 0, approved: 1, blocked: 2 };
+        return (ord[a.status] ?? 9) - (ord[b.status] ?? 9) || (b.requestedAt || 0) - (a.requestedAt || 0);
+      });
+
+      const pendingCount = entries.filter(p => p.status === 'pending').length;
+      const badge = document.getElementById('pending-badge');
+      badge.textContent = String(pendingCount);
+      badge.classList.toggle('show', pendingCount > 0);
+      document.getElementById('admin-user-count').textContent = `${entries.length}名（承認待ち ${pendingCount}名）`;
+
+      const listEl = document.getElementById('admin-user-list');
+      if (entries.length === 0) {
+        listEl.innerHTML = `<div style="color:var(--muted);text-align:center;padding:12px;">まだユーザー申請はありません。</div>`;
+        return;
+      }
+
+      listEl.innerHTML = entries.map((p) => {
+        const stLbl = p.status === 'approved' ? '承認済' : (p.status === 'blocked' ? '停止中' : '承認待ち');
+        const dt = p.requestedAt ? new Date(p.requestedAt).toLocaleString('ja-JP', { month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' }) : '';
+        return `
+          <div class="user-row">
+            <div>
+              <div style="font-weight:800;color:#fff;">
+                ${escapeHtml(p.displayName)}
+                <span class="status-tag ${p.status}">${stLbl}</span>
+              </div>
+              <div style="font-size:10.5px;color:var(--muted);margin-top:2px;">
+                ID: <b>${escapeHtml(p.userId)}</b> ｜ ${escapeHtml(p.company || '')} ｜ 申請: ${dt}
+              </div>
+            </div>
+            <div class="preset-acts">
+              ${p.status !== 'approved' ? `<button class="mini-btn ok" data-act="approve" data-uid="${escapeHtml(p.userId)}">✔ 承認</button>` : ''}
+              ${p.status === 'approved' ? `<button class="mini-btn danger" data-act="block" data-uid="${escapeHtml(p.userId)}">停止</button>` : ''}
+              <button class="mini-btn" data-act="resetpw" data-uid="${escapeHtml(p.userId)}">仮PW</button>
+              <button class="mini-btn danger" data-act="del" data-uid="${escapeHtml(p.userId)}">削除</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('admin-user-list').addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-act]');
+      if (!btn || !currentSession || currentSession.role !== 'admin') return;
+      const act = btn.dataset.act;
+      const uid = btn.dataset.uid;
+      if (act === 'approve') {
+        await dbSet(`users/${uid}/profile/status`, 'approved');
+        await dbSet(`users/${uid}/profile/approvedAt`, Date.now());
+      } else if (act === 'block') {
+        await dbSet(`users/${uid}/profile/status`, 'blocked');
+      } else if (act === 'resetpw') {
+        const tmp = prompt(`${uid} の新しい仮パスワードを入力してください（4文字以上）:`, '1234');
+        if (!tmp || tmp.length < 4) return;
+        const h = await sha256(tmp);
+        await dbSet(`users/${uid}/profile/pwHash`, h);
+        alert(`${uid} のパスワードを「${tmp}」へ変更しました。`);
+      } else if (act === 'del') {
+        if (!confirm(`ユーザー「${uid}」のアカウントと専用データを削除しますか？`)) return;
+        await dbRemove(`users/${uid}`);
+        await dbRemove(`workspaces/${uid}`);
+      }
+      if (dbMode === 'local') renderAdminUsers(await dbGet('users') || {});
+    });
+
+    document.getElementById('btn-update-admin-pin').addEventListener('click', async () => {
+      if (!currentSession || currentSession.role !== 'admin') return;
+      const v = document.getElementById('inp-admin-pin').value.trim();
+      if (!/^\d{4}$/.test(v)) { alert('4桁の半角数字を入力してください。'); return; }
+      const h = await sha256(v);
+      await dbSet('config/adminPinHash', h);
+      document.getElementById('inp-admin-pin').value = '';
+      alert(`管理者PINを「${v}」に更新しました（全デバイスへ即時反映）。`);
+    });
+
+    document.getElementById('btn-admin-console').addEventListener('click', async () => {
+      if (dbMode === 'local') renderAdminUsers(await dbGet('users') || {});
+      document.getElementById('admin-modal').classList.add('open');
+    });
+    document.getElementById('btn-close-admin').addEventListener('click', () => document.getElementById('admin-modal').classList.remove('open'));
+    document.getElementById('btn-close-admin-2').addEventListener('click', () => document.getElementById('admin-modal').classList.remove('open'));
+
+    /* =========================================================================
+       5. PER-USER SITE PRESETS ("マイ現場")
+       ========================================================================= */
+    let cachedPresets = {};
+
+    function renderPresetList(presetsObj) {
+      cachedPresets = presetsObj || {};
+      const items = Object.entries(cachedPresets)
+        .map(([id, p]) => ({ id, ...p }))
+        .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+      document.getElementById('preset-count-lbl').textContent = `${items.length}件`;
+      const box = document.getElementById('preset-list');
+      if (items.length === 0) {
+        box.innerHTML = `<div style="font-size:11px;color:var(--muted);text-align:center;padding:10px;">まだ保存された現場はありません。<br>上の欄に現場名を入れて保存すると、自分の全端末で呼び出せます。</div>`;
+        return;
+      }
+      box.innerHTML = items.map((it) => {
+        const s = it.state || {};
+        const dt = it.updatedAt ? new Date(it.updatedAt).toLocaleString('ja-JP', { month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' }) : '';
+        return `
+          <div class="preset-item">
+            <div class="preset-info">
+              <div class="preset-name">${escapeHtml(it.name)}</div>
+              <div class="preset-meta">${s.tiers || 5}段(${((s.tiers||5)*1.9).toFixed(1)}m)｜階段室:${s.stairMode||'crank'}｜離隔${s.wallGapMm||200}mm｜${dt}</div>
+            </div>
+            <div class="preset-acts">
+              <button class="mini-btn gold" data-pact="load" data-pid="${escapeHtml(it.id)}">読込</button>
+              <button class="mini-btn danger" data-pact="del" data-pid="${escapeHtml(it.id)}">削除</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('btn-save-preset').addEventListener('click', async () => {
+      if (!currentSession) return;
+      const inp = document.getElementById('inp-preset-name');
+      const name = inp.value.trim() || `現場設定 ${new Date().toLocaleDateString('ja-JP')}`;
+      const id = 'p_' + Date.now();
+      const entry = { name, state: exportSyncableState(), updatedAt: Date.now() };
+      await dbSet(`workspaces/${currentSession.uid}/presets/${id}`, entry);
+      inp.value = '';
+      if (dbMode === 'local') renderPresetList(await dbGet(`workspaces/${currentSession.uid}/presets`) || {});
+      setSyncTag('☁ マイ現場を保存済');
+    });
+
+    document.getElementById('preset-list').addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-pact]');
+      if (!btn || !currentSession) return;
+      const act = btn.dataset.pact;
+      const pid = btn.dataset.pid;
+      if (act === 'load') {
+        const it = cachedPresets[pid];
+        if (it && it.state) {
+          applyStateFromObject(it.state);
+          scheduleAutoSyncState();
+          if (window.innerWidth <= 900) document.body.classList.remove('mobile-sheet-open');
+        }
+      } else if (act === 'del') {
+        if (!confirm('このマイ現場設定を削除しますか？')) return;
+        await dbRemove(`workspaces/${currentSession.uid}/presets/${pid}`);
+        if (dbMode === 'local') renderPresetList(await dbGet(`workspaces/${currentSession.uid}/presets`) || {});
+      }
+    });
+
+    /* =========================================================================
+       6. ENGINEERING STATE & 3D SIMULATOR ENGINE (v3.0 UR 1-BUILDING)
+       ========================================================================= */
+    const BAY_W = 1.800;
+    const ARM_D = 0.600;
+    const TIER_H = 1.900;
+    const PIPE_R = 0.02135;
+    const DECK_H = 0.050;
+    const HIGH_ARM_RISE = 0.2375;
+    const ASAGAO_PROJ = 0.900;
+    const ASAGAO_DEG = 25.0;
+    const STAIR_PROTRUDE = 0.600;
+    const FRONT_BAYS = 5;
+    const EAST_BAYS = 2;
+
+    const SHEET_SOLIDITY = { mesh: 0.65, flame: 0.85, sound: 1.00, none: 0.30 };
+    const SHEET_LABEL = { mesh: '防炎メッシュ(0.65)', flame: '防炎シート(0.85)', sound: '防音シート(1.00)', none: 'なし(0.30)' };
+
+    const state = {
+      tiers: 5,
+      stairMode: 'crank',
+      lCorner: true,
+      basePattern: 'slab',
+      armType: 'std',
+      hrTopMm: 1125,
+      slideMm: 100,
+      wedgePct: 100,
+      dualToeboard: true,
+      staircase: true,
+      gableGuard: true,
+      bridging: true,
+      sheetType: 'mesh',
+      sheetOpacity: 0.35,
+      asagao: true,
+      asagaoTier: 2,
+      wallGapMm: 200,
+      raschelNet: true,
+      wtV: 2,
+      wtH: 2,
+      windP: 1.2,
+      tieAllow: 12.0,
+      dispMode: 'solid',
+      showBuilding: true,
+      showWallTies: true,
+      currentStep: 25,
+      maxStep: 25,
+      playing: 0
+    };
+
+    function exportSyncableState() {
+      return {
+        tiers: state.tiers, stairMode: state.stairMode, lCorner: state.lCorner,
+        basePattern: state.basePattern, armType: state.armType, hrTopMm: state.hrTopMm,
+        slideMm: state.slideMm, wedgePct: state.wedgePct, dualToeboard: state.dualToeboard,
+        staircase: state.staircase, gableGuard: state.gableGuard, bridging: state.bridging,
+        sheetType: state.sheetType, sheetOpacity: state.sheetOpacity,
+        asagao: state.asagao, asagaoTier: state.asagaoTier, wallGapMm: state.wallGapMm,
+        raschelNet: state.raschelNet, wtV: state.wtV, wtH: state.wtH,
+        windP: state.windP, tieAllow: state.tieAllow, dispMode: state.dispMode,
+        showBuilding: state.showBuilding, showWallTies: state.showWallTies
+      };
+    }
+
+    function applyStateFromObject(obj) {
+      if (!obj || typeof obj !== 'object') return;
+      Object.keys(exportSyncableState()).forEach((k) => {
+        if (obj[k] !== undefined) state[k] = obj[k];
+      });
+      state.currentStep = (state.tiers > 6) ? state.tiers : state.tiers * 5;
+      state.playing = 0;
+
+      // Sync UI inputs
+      document.querySelectorAll('#tier-btns .seg-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.tiers) === state.tiers));
+      document.querySelectorAll('#disp-btns .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.disp === state.dispMode));
+      document.getElementById('sel-stair-mode').value = state.stairMode;
+      document.getElementById('chk-lcorner').checked = !!state.lCorner;
+      document.getElementById('sel-base').value = state.basePattern;
+      document.getElementById('sel-arm').value = state.armType;
+      document.getElementById('sel-hr-top').value = String(state.hrTopMm);
+      document.getElementById('rng-slide').value = String(state.slideMm);
+      document.getElementById('val-slide').textContent = `${state.slideMm} mm`;
+      document.getElementById('rng-wedge').value = String(state.wedgePct);
+      document.getElementById('val-wedge').textContent = `${state.wedgePct} %`;
+      document.getElementById('chk-dual-tb').checked = !!state.dualToeboard;
+      document.getElementById('chk-stair').checked = !!state.staircase;
+      document.getElementById('chk-gable').checked = !!state.gableGuard;
+      document.getElementById('chk-bridging').checked = !!state.bridging;
+      document.getElementById('sel-sheet').value = state.sheetType;
+      document.getElementById('rng-sheet-op').value = String(Math.round(state.sheetOpacity * 100));
+      document.getElementById('val-sheet-op').textContent = `${Math.round(state.sheetOpacity * 100)} %`;
+      document.getElementById('chk-asagao').checked = !!state.asagao;
+      document.getElementById('sel-asagao-tier').value = String(state.asagaoTier);
+      document.getElementById('rng-gap').value = String(state.wallGapMm);
+      document.getElementById('val-gap').textContent = `${state.wallGapMm} mm`;
+      document.getElementById('chk-raschel').checked = !!state.raschelNet;
+      document.getElementById('sel-wt-v').value = String(state.wtV);
+      document.getElementById('sel-wt-h').value = String(state.wtH);
+      document.getElementById('sel-wind').value = String(state.windP);
+      document.getElementById('sel-tie-allow').value = String(state.tieAllow);
+      document.getElementById('chk-bldg').checked = !!state.showBuilding;
+      document.getElementById('chk-wt-vis').checked = !!state.showWallTies;
+
+      if (threeReady) {
+        updatePlayBtnUI();
+        buildBuilding();
+        buildScaffold();
+      }
+    }
+
+    let scene, camera, renderer, controls, rootBldg, rootScaffold, mats, scaffoldMats;
+    let stepGroups = [];
+    let lastMetrics = {};
+
+    function initThreeEngine() {
+      const vp = document.getElementById('viewport');
+      scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x0E1726, 0.012);
+
+      camera = new THREE.PerspectiveCamera(44, Math.max(vp.clientWidth, 1) / Math.max(vp.clientHeight, 1), 0.05, 220);
+      camera.position.set(13.5, 9.5, 13.5);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(vp.clientWidth, vp.clientHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.12;
+      vp.appendChild(renderer.domElement);
+
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.maxPolarAngle = Math.PI * 0.495;
+      controls.minDistance = 0.4;
+      controls.maxDistance = 95;
+      controls.target.set(5.2, 4.2, 0.5);
+
+      scene.add(new THREE.AmbientLight(0xDCE8FF, 0.72));
+      const dirLight = new THREE.DirectionalLight(0xFFFDF5, 1.35);
+      dirLight.position.set(16, 28, 18);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.set(1024, 1024);
+      scene.add(dirLight);
+      const fillLight = new THREE.DirectionalLight(0x7DA8E0, 0.52);
+      fillLight.position.set(-14, 12, -10);
+      scene.add(fillLight);
+
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(140, 140),
+        new THREE.MeshStandardMaterial({ color: 0x162235, roughness: 0.92, metalness: 0.05 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = -0.005;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      const grid = new THREE.GridHelper(60, 60, 0x334E73, 0x1D2D44);
+      grid.position.y = 0.001;
+      scene.add(grid);
+
+      rootBldg = new THREE.Group();
+      rootScaffold = new THREE.Group();
+      scene.add(rootBldg);
+      scene.add(rootScaffold);
+
+      mats = {
+        steel: new THREE.MeshStandardMaterial({ color: 0xC6D0DC, metalness: 0.65, roughness: 0.34 }),
+        spigot: new THREE.MeshStandardMaterial({ color: 0xE2B94B, metalness: 0.55, roughness: 0.32 }),
+        arm: new THREE.MeshStandardMaterial({ color: 0x3B72B0, metalness: 0.45, roughness: 0.38 }),
+        highArm: new THREE.MeshStandardMaterial({ color: 0xD97706, metalness: 0.45, roughness: 0.35 }),
+        wedge: new THREE.MeshStandardMaterial({ color: 0xEA580C, metalness: 0.4, roughness: 0.4 }),
+        deck: new THREE.MeshStandardMaterial({ color: 0x475B73, metalness: 0.48, roughness: 0.48 }),
+        flap: new THREE.MeshStandardMaterial({ color: 0x64748B, metalness: 0.4, roughness: 0.5 }),
+        hr: new THREE.MeshStandardMaterial({ color: 0x1D4ED8, metalness: 0.42, roughness: 0.38 }),
+        hrAlert: new THREE.MeshStandardMaterial({ color: 0x1D4ED8, metalness: 0.42, roughness: 0.38 }),
+        tbOut: new THREE.MeshStandardMaterial({ color: 0xD4AF37, metalness: 0.35, roughness: 0.42 }),
+        tbIn: new THREE.MeshStandardMaterial({ color: 0xF59E0B, metalness: 0.35, roughness: 0.42 }),
+        stair: new THREE.MeshStandardMaterial({ color: 0x94A3B8, metalness: 0.55, roughness: 0.4 }),
+        asagao: new THREE.MeshStandardMaterial({ color: 0xEAB308, metalness: 0.3, roughness: 0.45, side: THREE.DoubleSide }),
+        bridging: new THREE.MeshStandardMaterial({ color: 0xDC2626, metalness: 0.4, roughness: 0.4 }),
+        bracket: new THREE.MeshStandardMaterial({ color: 0x0D9488, metalness: 0.45, roughness: 0.4 }),
+        raschel: new THREE.MeshStandardMaterial({ color: 0x14B8A6, transparent: true, opacity: 0.55, side: THREE.DoubleSide }),
+        wallTie: new THREE.MeshStandardMaterial({ color: 0x10B981, metalness: 0.5, roughness: 0.35 }),
+        sheet: new THREE.MeshStandardMaterial({ color: 0xE2E8F0, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }),
+        pad: new THREE.MeshStandardMaterial({ color: 0x92400E, roughness: 0.85 }),
+        bldgWall: new THREE.MeshStandardMaterial({ color: 0xD8D4CC, roughness: 0.85 }),
+        bldgCoping: new THREE.MeshStandardMaterial({ color: 0x64748B, metalness: 0.6, roughness: 0.35 }),
+        bldgGlass: new THREE.MeshStandardMaterial({ color: 0x334E68, metalness: 0.8, roughness: 0.2 }),
+        alertZone: new THREE.MeshBasicMaterial({ color: 0xEF4444, transparent: true, opacity: 0.48, side: THREE.DoubleSide }),
+        line31: new THREE.MeshBasicMaterial({ color: 0xFB923C, transparent: true, opacity: 0.85 })
+      };
+
+      scaffoldMats = [
+        mats.steel, mats.spigot, mats.arm, mats.highArm, mats.wedge, mats.deck, mats.flap,
+        mats.hr, mats.hrAlert, mats.tbOut, mats.tbIn, mats.stair, mats.asagao, mats.bridging, mats.bracket, mats.wallTie
+      ];
+
+      buildBuilding();
+      buildScaffold();
+      setCameraPreset('iso');
+      requestAnimationFrame(animate);
+    }
+
+    function applyDisplayMode() {
+      if (!mats) return;
+      const m = state.dispMode;
+      scaffoldMats.forEach((mat) => {
+        mat.wireframe = (m === 'wire');
+        mat.transparent = (m === 'xray');
+        mat.opacity = (m === 'xray') ? 0.42 : 1.0;
+        mat.needsUpdate = true;
+      });
+      mats.sheet.opacity = state.sheetOpacity;
+      mats.sheet.wireframe = (m === 'wire');
+      mats.sheet.color.setHex(
+        state.sheetType === 'sound' ? 0x94A3B8 : (state.sheetType === 'flame' ? 0xCBD5E1 : 0xE2E8F0)
+      );
+    }
+
+    function addTube(parent, p1, p2, r, mat) {
+      const v1 = new THREE.Vector3(...p1);
+      const v2 = new THREE.Vector3(...p2);
+      const dir = new THREE.Vector3().subVectors(v2, v1);
+      const len = dir.length();
+      if (len < 0.001) return null;
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 8), mat);
+      mesh.position.copy(v1).addScaledVector(dir, 0.5);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      parent.add(mesh);
+      return mesh;
+    }
+
+    function addBox(parent, w, h, d, pos, mat, rotY = 0) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      mesh.position.set(...pos);
+      if (rotY) mesh.rotation.y = rotY;
+      parent.add(mesh);
+      return mesh;
+    }
+
+    function clearGroup(grp) {
+      while (grp.children.length > 0) {
+        const c = grp.children[0];
+        grp.remove(c);
+        c.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+      }
+    }
+
+    function computeMetrics() {
+      const tiers = state.tiers;
+      const hTotalM = tiers * TIER_H;
+      const high = state.armType === 'high';
+      const zArm = 0.150;
+      const zDeckTop = zArm + (high ? HIGH_ARM_RISE : 0) + PIPE_R + 0.002;
+      const effHrMm = (zArm + state.hrTopMm / 1000 - zDeckTop) * 1000;
+      const hrOk = effHrMm >= 850.0;
+
+      const vM = state.wtV * TIER_H;
+      const hM = state.wtH * BAY_W;
+      const areaTrib = vM * hM;
+      const solidity = SHEET_SOLIDITY[state.sheetType];
+      const hRaw = areaTrib * state.windP;
+      const hEff = hRaw * solidity;
+      const tieOk = hEff <= state.tieAllow;
+
+      const wingGapMm = (state.stairMode === 'straight') ? (state.wallGapMm + STAIR_PROTRUDE * 1000) : state.wallGapMm;
+      const needRaschel = (wingGapMm >= 300);
+      const raschelOk = !needRaschel || state.raschelNet;
+
+      const deadPerPostKn = tiers * (39.9 * 9.81 / 1000) / 2.0;
+      const livePerPostKn = Math.min(tiers, 2) * 0.75;
+      const axialKn = deadPerPostKn + livePerPostKn;
+      const axialOk = axialKn <= 19.6;
+
+      const activeBays = FRONT_BAYS + (state.lCorner ? EAST_BAYS + 1 : 0);
+      const crankExtra = (state.stairMode === 'crank') ? 2 : 0;
+      const postLines = (FRONT_BAYS + 1) * 2 + (state.lCorner ? EAST_BAYS * 2 + 1 : 0) + crankExtra;
+      const nPosts = postLines * tiers;
+      const nArms = (FRONT_BAYS + 1 + (state.lCorner ? EAST_BAYS + 1 : 0) + crankExtra) * tiers;
+      const nDecks = (FRONT_BAYS + (state.lCorner ? EAST_BAYS : 0)) * tiers - (state.bridging ? 1 : 0);
+      const nCornerDecks = state.lCorner ? tiers : 0;
+      const nHandrails = (FRONT_BAYS + (state.lCorner ? EAST_BAYS + 2 : 0)) * tiers;
+      const nToeboards = (FRONT_BAYS + (state.lCorner ? EAST_BAYS + 1 : 0)) * tiers * (state.dualToeboard ? 2 : 1);
+      const nStairs = state.staircase ? tiers : 0;
+      const nAsagao = (state.asagao && hTotalM <= 10.0) ? (FRONT_BAYS + (state.lCorner ? EAST_BAYS + 1 : 0)) : 0;
+      const tieTiersCount = Math.max(1, Math.floor(tiers / state.wtV) + (tiers >= 17 ? (tiers - 16) : 0));
+      const nWallTies = tieTiersCount * Math.ceil((FRONT_BAYS + (state.lCorner ? EAST_BAYS : 0)) / state.wtH + 1);
+
+      const armW = high ? 3.3 : 2.7;
+      const sheetKg = (state.sheetType === 'none') ? 0 : activeBays * tiers * 1.0;
+      const totalKg = nPosts * 4.9 + nArms * armW + nDecks * 14.2 + nCornerDecks * 6.5 + nHandrails * 9.9 + nToeboards * 2.3 + nStairs * 17.5 + sheetKg;
+      const estCostYen = Math.round(activeBays * tiers * 28910);
+
+      lastMetrics = {
+        tiers, hTotalM, effHrMm, hrOk, vM, hM, areaTrib, solidity, hRaw, hEff, tieOk,
+        wingGapMm, needRaschel, raschelOk, axialKn, axialOk,
+        nPosts, nArms, nDecks, nCornerDecks, nHandrails, nToeboards, nStairs, nAsagao, nWallTies,
+        totalKg, estCostYen
+      };
+      return lastMetrics;
+    }
+
+    function updateDashboardUI() {
+      const m = computeMetrics();
+      document.getElementById('lbl-height-badge').textContent = `${m.hTotalM.toFixed(1)}m`;
+
+      const elHr = document.getElementById('kpi-hr');
+      elHr.textContent = `${m.effHrMm.toFixed(1)} mm ${m.hrOk ? '(OK)' : '(NG<850)'}`;
+      elHr.className = `v ${m.hrOk ? 'ok' : 'ng'}`;
+
+      document.getElementById('kpi-area').textContent = `${m.areaTrib.toFixed(2)} m²`;
+
+      const elHeff = document.getElementById('kpi-heff');
+      elHeff.textContent = `${m.hEff.toFixed(2)} kN ${m.tieOk ? '(OK)' : '(超過)'}`;
+      elHeff.className = `v ${m.tieOk ? 'ok' : 'ng'}`;
+
+      const elAx = document.getElementById('kpi-axial');
+      elAx.textContent = `${m.axialKn.toFixed(2)} kN / λ112.9`;
+      elAx.className = `v ${m.axialOk ? 'ok' : 'ng'}`;
+
+      document.getElementById('kpi-weight').textContent = `${Math.round(m.totalKg).toLocaleString()} kg`;
+      document.getElementById('kpi-cost').textContent = `¥${m.estCostYen.toLocaleString()}`;
+
+      document.getElementById('mini-h').textContent = `${m.hTotalM.toFixed(1)}m`;
+      document.getElementById('mini-heff').textContent = `${m.hEff.toFixed(1)}kN`;
+      document.getElementById('mini-hr').textContent = `${Math.round(m.effHrMm)}mm`;
+
+      const alerts = [];
+      if (!m.hrOk) alerts.push(`手すり上弦 ${m.effHrMm.toFixed(0)}mm < 850mm（1125mm補正推奨）`);
+      if (!m.tieOk) alerts.push(`壁つなぎ反力 ${m.hEff.toFixed(1)}kN > 許容${state.tieAllow}kN`);
+      if (!m.raschelOk) alerts.push(`離隔 ${m.wingGapMm}mm ≥ 300mm：ラッセルネット未設置`);
+      if (state.asagao && m.hTotalM > 10.0) alerts.push('高層モード（10m超）：朝顔自動非表示');
+
+      document.getElementById('hud-alerts').innerHTML = alerts.length
+        ? alerts.map(a => `<span class="alert-chip">⚠ ${a}</span>`).join('')
+        : `<span class="alert-chip ok">✔ 全安全・構造基準クリア（離隔${m.wingGapMm}mm）</span>`;
+
+      const hdrBtn = document.getElementById('diag-status-btn');
+      const hasDanger = (!m.hrOk || !m.tieOk || !m.raschelOk);
+      hdrBtn.classList.toggle('ng', hasDanger);
+      hdrBtn.innerHTML = hasDanger ? '⚠ <span class="lbl-pc">要確認</span>' : '✔ <span class="lbl-pc">診断OK</span>';
+    }
+
+    function getFrontBayZ(bayIdx) {
+      const baseGap = state.wallGapMm / 1000;
+      if (state.stairMode === 'flat') return baseGap;
+      if (state.stairMode === 'straight') return STAIR_PROTRUDE + baseGap;
+      return (bayIdx === 2) ? (STAIR_PROTRUDE + baseGap) : baseGap;
+    }
+
+    function buildBuilding() {
+      if (!rootBldg) return;
+      clearGroup(rootBldg);
+      if (!state.showBuilding) return;
+
+      const totalH = state.tiers * TIER_H + 1.2;
+      const bldgDepth = 5.4;
+      const bldgW = FRONT_BAYS * BAY_W;
+      addBox(rootBldg, bldgW, totalH, bldgDepth, [bldgW / 2, totalH / 2, -bldgDepth / 2], mats.bldgWall);
+
+      if (state.stairMode !== 'flat') {
+        addBox(rootBldg, BAY_W, totalH + 0.6, STAIR_PROTRUDE, [2.5 * BAY_W, (totalH + 0.6) / 2, STAIR_PROTRUDE / 2], mats.bldgWall);
+        addBox(rootBldg, 0.72, totalH - 1.2, 0.04, [2.5 * BAY_W, totalH / 2 + 0.4, STAIR_PROTRUDE + 0.01], mats.bldgGlass);
+        addBox(rootBldg, 1.75, 0.12, 0.65, [2.5 * BAY_W, 2.35, STAIR_PROTRUDE + 0.32], mats.bldgCoping);
+      }
+
+      const nFloors = Math.min(Math.max(2, Math.floor(totalH / 2.8)), 15);
+      for (let f = 1; f <= nFloors; f++) {
+        const fy = f * 2.8;
+        if (fy > totalH - 0.5) break;
+        [0, 1, 3, 4].forEach((b) => {
+          const cx = (b + 0.5) * BAY_W;
+          addBox(rootBldg, BAY_W - 0.08, 1.05, 0.10, [cx, fy + 0.52, -0.02], mats.bldgWall);
+          addBox(rootBldg, BAY_W - 0.06, 0.055, 0.14, [cx, fy + 1.06, 0.02], mats.bldgCoping);
+          addBox(rootBldg, 1.25, 1.45, 0.05, [cx, fy + 1.80, -0.04], mats.bldgGlass);
+        });
+      }
+    }
+
+    function addPostSegment(parent, x, z, y0, isHighRise) {
+      addTube(parent, [x, y0, z], [x, y0 + TIER_H, z], PIPE_R, mats.steel);
+      addTube(parent, [x, y0 + TIER_H, z], [x, y0 + TIER_H + 0.10, z], 0.0185, mats.spigot);
+      if (!isHighRise) {
+        [0.15, 0.625, 1.10, 1.575].forEach((po) => {
+          addBox(parent, 0.068, 0.052, 0.068, [x, y0 + po, z], mats.spigot);
+        });
+      }
+    }
+
+    function addArmWithWedge(parent, p1, p2, high, isHighRise) {
+      const mat = high ? mats.highArm : mats.arm;
+      if (!high || isHighRise) {
+        const yOff = high ? HIGH_ARM_RISE : 0;
+        addTube(parent, [p1[0], p1[1] + yOff, p1[2]], [p2[0], p2[1] + yOff, p2[2]], PIPE_R, mat);
+        if (high) {
+          addTube(parent, p1, [p1[0], p1[1] + yOff, p1[2]], PIPE_R, mat);
+          addTube(parent, p2, [p2[0], p2[1] + yOff, p2[2]], PIPE_R, mat);
+        }
+      } else {
+        const v1 = new THREE.Vector3(...p1);
+        const v2 = new THREE.Vector3(...p2);
+        const e1 = v1.clone().lerp(v2, 0.14);
+        const e2 = v1.clone().lerp(v2, 0.86);
+        const u1 = e1.clone(); u1.y += HIGH_ARM_RISE;
+        const u2 = e2.clone(); u2.y += HIGH_ARM_RISE;
+        addTube(parent, [v1.x, v1.y, v1.z], [e1.x, e1.y, e1.z], PIPE_R, mat);
+        addTube(parent, [e1.x, e1.y, e1.z], [u1.x, u1.y, u1.z], PIPE_R, mat);
+        addTube(parent, [u1.x, u1.y, u1.z], [u2.x, u2.y, u2.z], PIPE_R, mat);
+        addTube(parent, [u2.x, u2.y, u2.z], [e2.x, e2.y, e2.z], PIPE_R, mat);
+        addTube(parent, [e2.x, e2.y, e2.z], [v2.x, v2.y, v2.z], PIPE_R, mat);
+      }
+      if (!isHighRise) {
+        const drop = (1 - state.wedgePct / 100) * 0.055;
+        [p1, p2].forEach((pt) => {
+          addBox(parent, 0.014, 0.12, 0.026, [pt[0], pt[1] + 0.02 + drop, pt[2]], mats.wedge);
+        });
+      }
+    }
+
+    function addTrussHandrail(parent, p1, p2, yArm, isHighRise) {
+      const topY = yArm + state.hrTopMm / 1000;
+      const midY = yArm + 0.650;
+      const botY = yArm + 0.475;
+      addTube(parent, [p1[0], topY, p1[2]], [p2[0], topY, p2[2]], 0.017, mats.hrAlert);
+      addTube(parent, [p1[0], midY, p1[2]], [p2[0], midY, p2[2]], 0.009, mats.hr);
+      addTube(parent, [p1[0], botY, p1[2]], [p2[0], botY, p2[2]], 0.014, mats.hr);
+      if (!isHighRise) {
+        addTube(parent, [p1[0], yArm + 0.35, p1[2]], [p1[0], topY, p1[2]], 0.011, mats.hr);
+        addTube(parent, [p2[0], yArm + 0.35, p2[2]], [p2[0], topY, p2[2]], 0.011, mats.hr);
+        const v1 = new THREE.Vector3(p1[0], 0, p1[2]);
+        const v2 = new THREE.Vector3(p2[0], 0, p2[2]);
+        const ys = [botY, topY, botY, topY, botY];
+        for (let i = 0; i < 4; i++) {
+          const a = v1.clone().lerp(v2, i / 4);
+          const b = v1.clone().lerp(v2, (i + 1) / 4);
+          addTube(parent, [a.x, ys[i], a.z], [b.x, ys[i + 1], b.z], 0.0095, mats.hr);
+        }
+      }
+    }
+
+    function buildScaffold() {
+      if (!rootScaffold) return;
+      clearGroup(rootScaffold);
+      const tiers = state.tiers;
+      const isHighRise = tiers > 6;
+      state.maxStep = isHighRise ? tiers : tiers * 5;
+      if (state.currentStep > state.maxStep) state.currentStep = state.maxStep;
+
+      const slider = document.getElementById('step-slider');
+      slider.max = String(state.maxStep);
+      slider.value = String(state.currentStep);
+
+      stepGroups = [];
+      for (let s = 0; s <= state.maxStep; s++) {
+        const g = new THREE.Group();
+        rootScaffold.add(g);
+        stepGroups.push(g);
+      }
+
+      const baseGap = state.wallGapMm / 1000;
+      const high = state.armType === 'high';
+      const rise = high ? HIGH_ARM_RISE : 0;
+      const slideM = state.slideMm / 1000;
+
+      const postMap = new Map();
+      const registerPost = (x, z) => {
+        const key = `${x.toFixed(3)}_${z.toFixed(3)}`;
+        if (!postMap.has(key)) postMap.set(key, { x, z });
+      };
+
+      for (let b = 0; b < FRONT_BAYS; b++) {
+        const zIn = getFrontBayZ(b);
+        const zOut = zIn + ARM_D;
+        registerPost(b * BAY_W, zIn); registerPost((b + 1) * BAY_W, zIn);
+        registerPost(b * BAY_W, zOut); registerPost((b + 1) * BAY_W, zOut);
+      }
+      const xEastIn = FRONT_BAYS * BAY_W;
+      const xEastOut = xEastIn + ARM_D;
+      const zRightIn = getFrontBayZ(FRONT_BAYS - 1);
+      const zRightOut = zRightIn + ARM_D;
+      if (state.lCorner) {
+        registerPost(xEastOut, zRightOut);
+        registerPost(xEastOut, zRightIn);
+        for (let eb = 1; eb <= EAST_BAYS; eb++) {
+          const zE = zRightIn - eb * BAY_W;
+          registerPost(xEastIn, zE);
+          registerPost(xEastOut, zE);
+        }
+      }
+
+      const gBase = stepGroups[0];
+      postMap.forEach((p) => {
+        const yStep = (state.basePattern === 'step' && p.x >= 5.4) ? 0.14 : 0.0;
+        if (state.basePattern === 'pad' || state.basePattern === 'step') {
+          addBox(gBase, 0.24, 0.036, 0.24, [p.x, yStep + 0.018, p.z], mats.pad);
+        }
+        addBox(gBase, 0.14, 0.012, 0.14, [p.x, yStep + (state.basePattern === 'slab' ? 0.006 : 0.042), p.z], mats.steel);
+        addTube(gBase, [p.x, yStep, p.z], [p.x, yStep + 0.16, p.z], 0.016, mats.spigot);
+      });
+      if (state.basePattern === 'step') {
+        addBox(gBase, 6.5, 0.14, 10.5, [8.6, 0.07, -1.0], mats.bldgCoping);
+      }
+
+      for (let t = 1; t <= tiers; t++) {
+        const y0 = (t - 1) * TIER_H;
+        const yArm = y0 + 0.150;
+        const yDeckTop = yArm + rise + PIPE_R + 0.002;
+        const yDeckMid = yDeckTop - DECK_H / 2;
+
+        const gPost = isHighRise ? stepGroups[t] : stepGroups[(t - 1) * 5 + 1];
+        const gArm  = isHighRise ? stepGroups[t] : stepGroups[(t - 1) * 5 + 2];
+        const gHr   = isHighRise ? stepGroups[t] : stepGroups[(t - 1) * 5 + 3];
+        const gDeck = isHighRise ? stepGroups[t] : stepGroups[(t - 1) * 5 + 4];
+        const gUr   = isHighRise ? stepGroups[t] : stepGroups[(t - 1) * 5 + 5];
+
+        postMap.forEach((p) => addPostSegment(gPost, p.x, p.z, y0, isHighRise));
+
+        for (let b = 0; b < FRONT_BAYS; b++) {
+          const zIn = getFrontBayZ(b);
+          const zOut = zIn + ARM_D;
+          const xL = b * BAY_W;
+          const xR = (b + 1) * BAY_W;
+          const isBridge = state.bridging && t === 1 && b === 2;
+          if (!isBridge) {
+            addArmWithWedge(gArm, [xL, yArm, zIn], [xL, yArm, zOut], high, isHighRise);
+            if (b === FRONT_BAYS - 1 || getFrontBayZ(b + 1) !== zIn) {
+              addArmWithWedge(gArm, [xR, yArm, zIn], [xR, yArm, zOut], high, isHighRise);
+            }
+          } else {
+            addTube(gArm, [xL, yArm + TIER_H - 0.12, zOut], [xR, yArm + TIER_H - 0.12, zOut], 0.025, mats.bridging);
+            addTube(gArm, [xL, yArm + TIER_H - 0.12, zIn], [xR, yArm + TIER_H - 0.12, zIn], 0.025, mats.bridging);
+            addTube(gArm, [xL, yArm + TIER_H - 0.55, zOut], [xL + 0.42, yArm + TIER_H - 0.12, zOut], 0.017, mats.bridging);
+            addTube(gArm, [xR, yArm + TIER_H - 0.55, zOut], [xR - 0.42, yArm + TIER_H - 0.12, zOut], 0.017, mats.bridging);
+            addBox(gDeck, BAY_W - 0.08, 0.03, ARM_D, [(xL + xR) / 2, yArm + TIER_H - 0.05, (zIn + zOut) / 2], mats.asagao);
+          }
+        }
+        if (state.lCorner) {
+          addArmWithWedge(gArm, [xEastIn, yArm, zRightOut], [xEastOut, yArm, zRightOut], high, isHighRise);
+          addArmWithWedge(gArm, [xEastIn, yArm, zRightIn], [xEastOut, yArm, zRightIn], high, isHighRise);
+          for (let eb = 1; eb <= EAST_BAYS; eb++) {
+            const zE = zRightIn - eb * BAY_W;
+            addArmWithWedge(gArm, [xEastIn, yArm, zE], [xEastOut, yArm, zE], high, isHighRise);
+          }
+        }
+
+        for (let b = 0; b < FRONT_BAYS; b++) {
+          const zOut = getFrontBayZ(b) + ARM_D;
+          addTrussHandrail(gHr, [b * BAY_W, yArm, zOut], [(b + 1) * BAY_W, yArm, zOut], yArm, isHighRise);
+        }
+        if (state.stairMode === 'crank') {
+          const zNOut = baseGap + ARM_D;
+          const zSOut = baseGap + STAIR_PROTRUDE + ARM_D;
+          addTrussHandrail(gHr, [2 * BAY_W, yArm, zNOut], [2 * BAY_W, yArm, zSOut], yArm, isHighRise);
+          addTrussHandrail(gHr, [3 * BAY_W, yArm, zNOut], [3 * BAY_W, yArm, zSOut], yArm, isHighRise);
+        }
+        if (state.lCorner) {
+          addTrussHandrail(gHr, [xEastIn, yArm, zRightOut], [xEastOut, yArm, zRightOut], yArm, isHighRise);
+          addTrussHandrail(gHr, [xEastOut, yArm, zRightOut], [xEastOut, yArm, zRightIn], yArm, isHighRise);
+          for (let eb = 0; eb < EAST_BAYS; eb++) {
+            const z0 = zRightIn - eb * BAY_W;
+            addTrussHandrail(gHr, [xEastOut, yArm, z0], [xEastOut, yArm, z0 - BAY_W], yArm, isHighRise);
+          }
+        }
+        if (state.gableGuard) {
+          const zLeftIn = getFrontBayZ(0);
+          addTrussHandrail(gHr, [0, yArm, zLeftIn], [0, yArm, zLeftIn + ARM_D], yArm, isHighRise);
+          if (state.lCorner) {
+            const zEnd = zRightIn - EAST_BAYS * BAY_W;
+            addTrussHandrail(gHr, [xEastIn, yArm, zEnd], [xEastOut, yArm, zEnd], yArm, isHighRise);
+          } else {
+            addTrussHandrail(gHr, [xEastIn, yArm, zRightIn], [xEastIn, yArm, zRightOut], yArm, isHighRise);
+          }
+        }
+
+        for (let b = 0; b < FRONT_BAYS; b++) {
+          if (state.bridging && t === 1 && b === 2) continue;
+          const zIn = getFrontBayZ(b);
+          const zOut = zIn + ARM_D;
+          const cx = (b + 0.5) * BAY_W;
+          const cz = (zIn + zOut) / 2;
+          const isStairBay = state.staircase && b === 1;
+
+          if (!isStairBay) {
+            addBox(gDeck, BAY_W - 0.06, DECK_H, 0.46, [cx, yDeckMid, cz], mats.deck);
+            if (!isHighRise && slideM > 0) {
+              addBox(gDeck, BAY_W - 0.12, 0.014, slideM, [cx, yDeckTop - 0.012, cz - 0.23 - slideM / 2], mats.flap);
+            }
+          } else {
+            const goRight = (t % 2 === 1);
+            const xS = goRight ? (b * BAY_W + 0.14) : ((b + 1) * BAY_W - 0.14);
+            const xE = goRight ? ((b + 1) * BAY_W - 0.14) : (b * BAY_W + 0.14);
+            const yNextTop = yDeckTop + TIER_H;
+            addTube(gDeck, [xS, yDeckTop, cz - 0.18], [xE, yNextTop, cz - 0.18], 0.018, mats.stair);
+            addTube(gDeck, [xS, yDeckTop, cz + 0.18], [xE, yNextTop, cz + 0.18], 0.018, mats.stair);
+            addTube(gDeck, [xS, yDeckTop + 0.85, cz - 0.18], [xE, yNextTop + 0.85, cz - 0.18], 0.012, mats.hr);
+            if (!isHighRise) {
+              for (let st = 1; st <= 7; st++) {
+                const f = st / 8;
+                addBox(gDeck, 0.20, 0.02, 0.36, [xS + (xE - xS) * f, yDeckTop + TIER_H * f, cz], mats.stair);
+              }
+            }
+            addBox(gDeck, 0.34, DECK_H, 0.46, [xS, yDeckMid, cz], mats.deck);
+          }
+
+          addBox(gDeck, BAY_W - 0.04, 0.155, 0.012, [cx, yDeckTop + 0.078, zOut - 0.045], mats.tbOut);
+          if (state.dualToeboard) {
+            addBox(gDeck, BAY_W - 0.04, 0.155, 0.012, [cx, yDeckTop + 0.078, zIn + 0.045 - slideM], mats.tbIn);
+          }
+        }
+
+        if (state.lCorner) {
+          addBox(gDeck, ARM_D - 0.04, DECK_H, ARM_D - 0.04, [xEastIn + ARM_D / 2, yDeckMid, zRightIn + ARM_D / 2], mats.deck);
+          addBox(gDeck, ARM_D - 0.04, 0.155, 0.012, [xEastIn + ARM_D / 2, yDeckTop + 0.078, zRightOut - 0.045], mats.tbOut);
+          addBox(gDeck, 0.012, 0.155, ARM_D - 0.04, [xEastOut - 0.045, yDeckTop + 0.078, zRightIn + ARM_D / 2], mats.tbOut);
+          for (let eb = 0; eb < EAST_BAYS; eb++) {
+            const czE = zRightIn - (eb + 0.5) * BAY_W;
+            addBox(gDeck, 0.46, DECK_H, BAY_W - 0.06, [xEastIn + ARM_D / 2, yDeckMid, czE], mats.deck);
+            addBox(gDeck, 0.012, 0.155, BAY_W - 0.04, [xEastOut - 0.045, yDeckTop + 0.078, czE], mats.tbOut);
+            if (state.dualToeboard) addBox(gDeck, 0.012, 0.155, BAY_W - 0.04, [xEastIn + 0.045, yDeckTop + 0.078, czE], mats.tbIn);
+          }
+        }
+
+        if (state.gableGuard) {
+          const zLeftIn = getFrontBayZ(0);
+          addBox(gDeck, 0.012, 0.155, ARM_D - 0.04, [0.02, yDeckTop + 0.078, zLeftIn + ARM_D / 2], mats.tbOut);
+          if (state.lCorner) {
+            const zEnd = zRightIn - EAST_BAYS * BAY_W;
+            addBox(gDeck, ARM_D - 0.04, 0.155, 0.012, [xEastIn + ARM_D / 2, yDeckTop + 0.078, zEnd + 0.02], mats.tbOut);
+          }
+        }
+
+        if (state.sheetType !== 'none') {
+          for (let b = 0; b < FRONT_BAYS; b++) {
+            const zOut = getFrontBayZ(b) + ARM_D + 0.035;
+            addBox(gUr, BAY_W, TIER_H, 0.008, [(b + 0.5) * BAY_W, y0 + TIER_H / 2, zOut], mats.sheet);
+          }
+          if (state.stairMode === 'crank') {
+            const zMid = baseGap + ARM_D + STAIR_PROTRUDE / 2;
+            addBox(gUr, 0.008, TIER_H, STAIR_PROTRUDE, [2 * BAY_W - 0.035, y0 + TIER_H / 2, zMid], mats.sheet);
+            addBox(gUr, 0.008, TIER_H, STAIR_PROTRUDE, [3 * BAY_W + 0.035, y0 + TIER_H / 2, zMid], mats.sheet);
+          }
+          if (state.lCorner) {
+            addBox(gUr, ARM_D, TIER_H, 0.008, [xEastIn + ARM_D / 2, y0 + TIER_H / 2, zRightOut + 0.035], mats.sheet);
+            addBox(gUr, 0.008, TIER_H, ARM_D + EAST_BAYS * BAY_W, [xEastOut + 0.035, y0 + TIER_H / 2, zRightOut - (ARM_D + EAST_BAYS * BAY_W) / 2], mats.sheet);
+          }
+          if (state.gableGuard) {
+            const zLeftIn = getFrontBayZ(0);
+            addBox(gUr, 0.008, TIER_H, ARM_D, [-0.035, y0 + TIER_H / 2, zLeftIn + ARM_D / 2], mats.sheet);
+          }
+        }
+
+        const isTieTier = (t % state.wtV === 0) || (t === tiers && tiers === 1) || (t >= 17);
+        if (state.showWallTies && isTieTier) {
+          for (let b = 0; b <= FRONT_BAYS; b += state.wtH) {
+            const px = b * BAY_W;
+            const zPost = getFrontBayZ(Math.min(b, FRONT_BAYS - 1));
+            const zWall = (state.stairMode !== 'flat' && (b === 2 || b === 3)) ? STAIR_PROTRUDE : 0.0;
+            const tieY = yArm + 0.25;
+            addTube(gUr, [px, tieY, zWall], [px, tieY, zPost], 0.015, mats.wallTie);
+            addBox(gUr, 0.14, 0.14, 0.14, [px, tieY, zWall + 0.02], mats.wallTie);
+          }
+        }
+
+        for (let b = 0; b < FRONT_BAYS; b++) {
+          const zPostIn = getFrontBayZ(b);
+          const zWall = (state.stairMode !== 'flat' && b === 2) ? STAIR_PROTRUDE : 0.0;
+          const actualGap = zPostIn - zWall;
+          if (actualGap >= 0.299) {
+            const cx = (b + 0.5) * BAY_W;
+            if (state.raschelNet) {
+              [b * BAY_W, (b + 1) * BAY_W].forEach((bx) => {
+                addTube(gUr, [bx, yDeckMid, zPostIn], [bx, yDeckMid, zWall + 0.04], 0.018, mats.bracket);
+                addTube(gUr, [bx, yDeckMid - 0.30, zPostIn], [bx, yDeckMid, zWall + 0.08], 0.014, mats.bracket);
+              });
+              addBox(gUr, BAY_W - 0.08, 0.024, actualGap - 0.06, [cx, yDeckMid, (zPostIn + zWall) / 2], mats.raschel);
+            } else {
+              addBox(gUr, BAY_W - 0.06, 0.04, actualGap - 0.04, [cx, yDeckTop, (zPostIn + zWall) / 2], mats.alertZone);
+            }
+          }
+        }
+
+        const effAsagaoTier = Math.min(state.asagaoTier, tiers);
+        if (state.asagao && tiers * TIER_H <= 10.0 && t === effAsagaoTier) {
+          const rad = ASAGAO_DEG * Math.PI / 180;
+          const dx = ASAGAO_PROJ * Math.cos(rad);
+          const dy = ASAGAO_PROJ * Math.sin(rad);
+          for (let b = 0; b < FRONT_BAYS; b++) {
+            const zOut = getFrontBayZ(b) + ARM_D;
+            const cx = (b + 0.5) * BAY_W;
+            const plate = new THREE.Mesh(new THREE.BoxGeometry(BAY_W, 0.022, ASAGAO_PROJ), mats.asagao);
+            plate.position.set(cx, yDeckTop + dy / 2, zOut + dx / 2);
+            plate.rotation.x = -rad;
+            gUr.add(plate);
+            addTube(gUr, [b * BAY_W, yDeckTop - 0.35, zOut], [b * BAY_W, yDeckTop + dy, zOut + dx], 0.015, mats.arm);
+          }
+          if (state.lCorner) {
+            const cPlate = new THREE.Mesh(new THREE.BoxGeometry(ARM_D + dx, 0.022, ARM_D + dx), mats.asagao);
+            cPlate.position.set(xEastOut + dx / 2 - 0.15, yDeckTop + dy / 2, zRightOut + dx / 2 - 0.15);
+            gUr.add(cPlate);
+            for (let eb = 0; eb < EAST_BAYS; eb++) {
+              const czE = zRightIn - (eb + 0.5) * BAY_W;
+              const ePlate = new THREE.Mesh(new THREE.BoxGeometry(ASAGAO_PROJ, 0.022, BAY_W), mats.asagao);
+              ePlate.position.set(xEastOut + dx / 2, yDeckTop + dy / 2, czE);
+              ePlate.rotation.z = rad;
+              gUr.add(ePlate);
+            }
+          }
+        }
+      }
+
+      if (isHighRise) {
+        const gTop = stepGroups[state.maxStep];
+        addBox(gTop, FRONT_BAYS * BAY_W + 2.4, 0.12, 0.12, [4.5, 31.0, baseGap + ARM_D + 0.4], mats.line31);
+        addBox(gTop, FRONT_BAYS * BAY_W + 2.4, 0.14, 0.14, [4.5, 45.6, baseGap + ARM_D + 0.4], mats.spigot);
+      }
+
+      applyDisplayMode();
+      applyStepVisibility();
+      updateDashboardUI();
+    }
+
+    const STEP_NAMES = [
+      '① 1,900mm支柱建込み・1.5°テーパーホゾ接続',
+      '② 腕木セット・案2テコ式2点圧着クサビ緊結',
+      '③ 3段横桟外側トラス先行手すり設置（踏板乗入前）',
+      '④ スライド踏板・UR両巾木・昇降階段・出入口防護',
+      '⑤ 防炎外部シート・壁つなぎ・朝顔・離隔300mm超対策'
+    ];
+
+    function applyStepVisibility() {
+      const cur = state.currentStep;
+      const isHighRise = state.tiers > 6;
+      stepGroups.forEach((g, idx) => { g.visible = (idx <= cur); });
+      document.getElementById('step-slider').value = String(cur);
+      document.getElementById('tl-step-label').textContent = `工程 ${cur} / ${state.maxStep}`;
+
+      const hudTag = document.getElementById('hud-tag');
+      const hudTitle = document.getElementById('hud-title');
+      const hudDesc = document.getElementById('hud-desc');
+      const tlTier = document.getElementById('tl-tier-label');
+
+      if (cur === 0) {
+        hudTag.textContent = `STEP 0 / ${state.maxStep}｜土間・基礎準備`;
+        hudTitle.textContent = '敷板・ベースジャッキ据付＆レベル調整';
+        hudDesc.textContent = '現地土間（土間コン／敷板／段差・スロープ）に合わせて通り芯とレベルを確定。';
+        tlTier.textContent = '基礎準備';
+      } else if (isHighRise) {
+        hudTag.textContent = `TIER ${cur} / ${state.tiers}｜45.6m高層比較モード`;
+        hudTitle.textContent = `${cur}段目（GL+${(cur * TIER_H).toFixed(1)}m）単管補強なし組立`;
+        hudDesc.textContent = cur >= 17
+          ? '31.0m超過区間：千鳥壁つなぎ強化配置で45.6m（24段）まで単管補強なしで到達。'
+          : '475mmピッチ・案2 2点圧着・1.5°ホゾで高剛性フレームを1.9mずつ積み上げ。';
+        tlTier.textContent = `${cur}段 (${(cur * TIER_H).toFixed(1)}m)`;
+      } else {
+        const tier = Math.ceil(cur / 5);
+        const sub = (cur - 1) % 5;
+        hudTag.textContent = `STEP ${cur} / ${state.maxStep}｜${tier}段目（GL+${(tier * TIER_H).toFixed(1)}m）`;
+        hudTitle.textContent = `${tier}段目 ${STEP_NAMES[sub]}`;
+        hudDesc.textContent = cur === state.maxStep
+          ? `全${state.tiers}段（GL+${(state.tiers * TIER_H).toFixed(1)}m）組立完了。L字出隅・階段室・UR仕様まで反映済み。`
+          : `1段目完了→2段目の正しい鳶施工順で、先行手すり・両巾木・防炎シートを段別に再現中。`;
+        tlTier.textContent = `${tier}段目 (${sub + 1}/5)`;
+      }
+    }
+
+    function setCameraPreset(name) {
+      if (!camera || !controls) return;
+      document.querySelectorAll('#cam-bar .cam-btn').forEach(b => b.classList.toggle('active', b.dataset.cam === name));
+      const h = state.tiers * TIER_H;
+      const isHigh = state.tiers > 6;
+      const presets = {
+        iso:     isHigh ? { p: [28, 28, 36], t: [5.5, 22, 0] } : { p: [14.2, Math.max(7.2, h * 0.92), 13.8], t: [5.2, h * 0.45, 0.2] },
+        stair:   { p: [4.5, Math.min(h * 0.65, 5.2), 5.6], t: [4.5, Math.min(h * 0.45, 3.6), 0.7] },
+        corner:  { p: [13.2, Math.min(h * 0.65, 5.5), 4.6], t: [9.2, Math.min(h * 0.45, 3.4), 0.2] },
+        balcony: { p: [2.6, 4.3, 2.3], t: [1.8, 3.8, 0.1] },
+        joint:   { p: [1.25, 2.25, 1.55], t: [0.0, 2.05, getFrontBayZ(0) + ARM_D] },
+        front:   isHigh ? { p: [4.5, 22, 46], t: [4.5, 22, 0] } : { p: [4.5, h * 0.5, 15.5], t: [4.5, h * 0.48, 0.5] },
+        top:     { p: [5.5, Math.max(18, h * 1.4), 2.5], t: [5.5, 0, -0.5] }
+      };
+      const pr = presets[name] || presets.iso;
+      camera.position.set(...pr.p);
+      controls.target.set(...pr.t);
+      controls.update();
+    }
+
+    let lastPlayTick = 0;
+    function animate(ts) {
+      requestAnimationFrame(animate);
+      if (!currentSession || !renderer) return;
+      controls.update();
+
+      if (state.playing !== 0) {
+        const interval = (state.tiers > 6) ? 260 : 480;
+        if (ts - lastPlayTick > interval) {
+          lastPlayTick = ts;
+          const next = state.currentStep + state.playing;
+          if (next > state.maxStep || next < 0) {
+            state.playing = 0; updatePlayBtnUI();
+          } else {
+            state.currentStep = next; applyStepVisibility();
+          }
+        }
+      }
+
+      const blink = 0.5 + 0.5 * Math.sin(ts * 0.008);
+      if (!lastMetrics.hrOk) {
+        mats.hrAlert.color.setRGB(0.95, 0.15 + 0.15 * blink, 0.15);
+        mats.hrAlert.emissive.setRGB(0.65 * blink, 0.0, 0.0);
+      } else {
+        mats.hrAlert.color.setHex(0x1D4ED8);
+        mats.hrAlert.emissive.setHex(0x000000);
+      }
+      if (!lastMetrics.tieOk) {
+        mats.wallTie.color.setRGB(0.95, 0.15, 0.15);
+        mats.wallTie.emissive.setRGB(0.75 * blink, 0.0, 0.0);
+      } else {
+        mats.wallTie.color.setHex(0x10B981);
+        mats.wallTie.emissive.setHex(0x000000);
+      }
+      mats.alertZone.opacity = 0.25 + 0.45 * blink;
+
+      renderer.render(scene, camera);
+    }
+
+    function updatePlayBtnUI() {
+      const bp = document.getElementById('btn-play');
+      const br = document.getElementById('btn-rev');
+      bp.innerHTML = state.playing === 1 ? '⏸ <span class="tl-lbl">停止</span>' : '▶ <span class="tl-lbl">再生</span>';
+      br.classList.toggle('active', state.playing === -1);
+    }
+
+    /* =========================================================================
+       7. UI CONTROLS, PNG EXPORT & BOM REPORT
+       ========================================================================= */
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    document.getElementById('pc-sidebar-toggle').addEventListener('click', () => {
+      document.body.classList.toggle('sidebar-collapsed');
+      setTimeout(onResize, 270);
+    });
+    document.getElementById('mobile-drawer-btn').addEventListener('click', () => document.body.classList.toggle('mobile-sheet-open'));
+    document.getElementById('sheet-close-bar').addEventListener('click', () => document.body.classList.remove('mobile-sheet-open'));
+    document.getElementById('diag-status-btn').addEventListener('click', () => {
+      document.querySelector('.tab-btn[data-tab="tab-calc"]').click();
+      if (window.innerWidth <= 900) document.body.classList.add('mobile-sheet-open');
+      else document.body.classList.remove('sidebar-collapsed');
+    });
+
+    document.querySelectorAll('#tier-btns .seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#tier-btns .seg-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.tiers = Number(btn.dataset.tiers);
+        state.currentStep = (state.tiers > 6) ? state.tiers : state.tiers * 5;
+        state.playing = 0; updatePlayBtnUI();
+        buildBuilding(); buildScaffold(); setCameraPreset('iso');
+        scheduleAutoSyncState();
+      });
+    });
+
+    document.querySelectorAll('#disp-btns .seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#disp-btns .seg-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.dispMode = btn.dataset.disp;
+        applyDisplayMode();
+        scheduleAutoSyncState();
+      });
+    });
+
+    document.querySelectorAll('#cam-bar .cam-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setCameraPreset(btn.dataset.cam));
+    });
+
+    function bindCtrl(id, key, parseFn, rebuildBldg = false) {
+      const el = document.getElementById(id);
+      el.addEventListener('change', () => {
+        state[key] = parseFn(el);
+        if (rebuildBldg) buildBuilding();
+        buildScaffold();
+        scheduleAutoSyncState();
+      });
+    }
+    bindCtrl('sel-stair-mode', 'stairMode', e => e.value, true);
+    bindCtrl('chk-lcorner', 'lCorner', e => e.checked, false);
+    bindCtrl('sel-base', 'basePattern', e => e.value, false);
+    bindCtrl('sel-arm', 'armType', e => e.value, false);
+    bindCtrl('sel-hr-top', 'hrTopMm', e => Number(e.value), false);
+    bindCtrl('chk-dual-tb', 'dualToeboard', e => e.checked, false);
+    bindCtrl('chk-stair', 'staircase', e => e.checked, false);
+    bindCtrl('chk-gable', 'gableGuard', e => e.checked, false);
+    bindCtrl('chk-bridging', 'bridging', e => e.checked, false);
+    bindCtrl('sel-sheet', 'sheetType', e => e.value, false);
+    bindCtrl('chk-asagao', 'asagao', e => e.checked, false);
+    bindCtrl('sel-asagao-tier', 'asagaoTier', e => Number(e.value), false);
+    bindCtrl('chk-raschel', 'raschelNet', e => e.checked, false);
+    bindCtrl('sel-wt-v', 'wtV', e => Number(e.value), false);
+    bindCtrl('sel-wt-h', 'wtH', e => Number(e.value), false);
+    bindCtrl('sel-wind', 'windP', e => Number(e.value), false);
+    bindCtrl('sel-tie-allow', 'tieAllow', e => Number(e.value), false);
+    bindCtrl('chk-bldg', 'showBuilding', e => e.checked, true);
+    bindCtrl('chk-wt-vis', 'showWallTies', e => e.checked, false);
+
+    document.getElementById('rng-slide').addEventListener('input', (e) => {
+      state.slideMm = Number(e.target.value);
+      document.getElementById('val-slide').textContent = `${state.slideMm} mm`;
+      buildScaffold(); scheduleAutoSyncState();
+    });
+    document.getElementById('rng-wedge').addEventListener('input', (e) => {
+      state.wedgePct = Number(e.target.value);
+      document.getElementById('val-wedge').textContent = `${state.wedgePct} %`;
+      buildScaffold(); scheduleAutoSyncState();
+    });
+    document.getElementById('rng-gap').addEventListener('input', (e) => {
+      state.wallGapMm = Number(e.target.value);
+      document.getElementById('val-gap').textContent = `${state.wallGapMm} mm`;
+      buildScaffold(); scheduleAutoSyncState();
+    });
+    document.getElementById('rng-sheet-op').addEventListener('input', (e) => {
+      state.sheetOpacity = Number(e.target.value) / 100;
+      document.getElementById('val-sheet-op').textContent = `${e.target.value} %`;
+      applyDisplayMode(); scheduleAutoSyncState();
+    });
+
+    document.getElementById('btn-play').addEventListener('click', () => {
+      if (state.playing === 1) state.playing = 0;
+      else { if (state.currentStep >= state.maxStep) state.currentStep = 0; state.playing = 1; applyStepVisibility(); }
+      updatePlayBtnUI();
+    });
+    document.getElementById('btn-rev').addEventListener('click', () => {
+      if (state.playing === -1) state.playing = 0;
+      else { if (state.currentStep <= 0) state.currentStep = state.maxStep; state.playing = -1; applyStepVisibility(); }
+      updatePlayBtnUI();
+    });
+    document.getElementById('btn-prev').addEventListener('click', () => { state.playing = 0; updatePlayBtnUI(); state.currentStep = Math.max(0, state.currentStep - 1); applyStepVisibility(); });
+    document.getElementById('btn-next').addEventListener('click', () => { state.playing = 0; updatePlayBtnUI(); state.currentStep = Math.min(state.maxStep, state.currentStep + 1); applyStepVisibility(); });
+    document.getElementById('step-slider').addEventListener('input', (e) => { state.playing = 0; updatePlayBtnUI(); state.currentStep = Number(e.target.value); applyStepVisibility(); });
+
+    document.getElementById('btn-png').addEventListener('click', () => {
+      if (!renderer) return;
+      renderer.render(scene, camera);
+      const src = renderer.domElement;
+      const out = document.createElement('canvas');
+      const footerH = 74;
+      out.width = src.width; out.height = src.height + footerH;
+      const ctx = out.getContext('2d');
+      ctx.drawImage(src, 0, 0);
+      ctx.fillStyle = '#1B365D'; ctx.fillRect(0, src.height, out.width, footerH);
+      ctx.fillStyle = '#D4AF37'; ctx.fillRect(0, src.height, out.width, 4);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = `bold ${Math.max(15, Math.round(out.width * 0.015))}px sans-serif`;
+      const m = lastMetrics;
+      ctx.fillText(`HIROsmart｜スマ足 UR団地1棟（${m.tiers}段・${m.hTotalM.toFixed(1)}m／階段室:${state.stairMode}）`, 18, src.height + 30);
+      ctx.fillStyle = '#F3E5AB';
+      ctx.font = `${Math.max(12, Math.round(out.width * 0.0115))}px sans-serif`;
+      ctx.fillText(`上弦:${m.effHrMm.toFixed(1)}mm(${m.hrOk?'OK':'NG'}) ｜ 壁繋反力:${m.hEff.toFixed(2)}kN/許容${state.tieAllow}kN ｜ 軸力:${m.axialKn.toFixed(2)}kN ｜ 総重量:${Math.round(m.totalKg)}kg`, 18, src.height + 56);
+      const a = document.createElement('a');
+      a.download = `HIROsmart_${m.tiers}tiers.png`;
+      a.href = out.toDataURL('image/png');
+      a.click();
+    });
+
+    document.getElementById('btn-report').addEventListener('click', () => {
+      const m = lastMetrics;
+      document.getElementById('report-content').innerHTML = `
+        <p style="margin:0 0 8px;color:#CBD5E1;">
+          <b>構成：</b>${m.tiers}段（GL+${m.hTotalM.toFixed(1)}m）／南面5列${state.lCorner ? '＋L字出隅＋東側妻面2列' : ''}／階段室:${state.stairMode}／シート:${SHEET_LABEL[state.sheetType]}
+        </p>
+        <table class="rep-table">
+          <thead><tr><th>構造・法規診断</th><th>算出値</th><th>基準・判定</th></tr></thead>
+          <tbody>
+            <tr><td>手すり実効上弦高さ</td><td class="num">${m.effHrMm.toFixed(1)} mm</td><td>850mm以上：<b>${m.hrOk ? 'OK' : 'NG'}</b></td></tr>
+            <tr><td>壁つなぎ 負担面積 A</td><td class="num">${m.areaTrib.toFixed(2)} m²</td><td>V≦5.0m・H≦5.5m：<b>OK</b></td></tr>
+            <tr><td>壁つなぎ 実効水平反力 H_eff</td><td class="num">${m.hEff.toFixed(2)} kN</td><td>許容${state.tieAllow}kN：<b>${m.tieOk ? 'OK' : '超過NG'}</b></td></tr>
+            <tr><td>支柱 最大軸力 / 細長比</td><td class="num">${m.axialKn.toFixed(2)} kN / λ112.9</td><td>許容19.6kN：<b>${m.axialOk ? 'OK' : '要強化'}</b></td></tr>
+            <tr><td>躯体離隔 最大値</td><td class="num">${m.wingGapMm} mm</td><td>300mm超防護：<b>${m.raschelOk ? 'OK' : '未設置NG'}</b></td></tr>
+          </tbody>
+        </table>
+        <table class="rep-table">
+          <thead><tr><th>品番・部材名</th><th>数量</th><th>目安重量 (kg)</th></tr></thead>
+          <tbody>
+            <tr><td>P01 支柱 L1900（1.5°ホゾ）</td><td class="num">${m.nPosts} 本</td><td class="num">${(m.nPosts * 4.9).toFixed(1)}</td></tr>
+            <tr><td>P02/P02b 腕木 W600</td><td class="num">${m.nArms} 本</td><td class="num">${(m.nArms * (state.armType==='high'?3.3:2.7)).toFixed(1)}</td></tr>
+            <tr><td>P03 スライド隙間ゼロ踏板</td><td class="num">${m.nDecks} 枚</td><td class="num">${(m.nDecks * 14.2).toFixed(1)}</td></tr>
+            <tr><td>L字出隅 コーナー踏板</td><td class="num">${m.nCornerDecks} 枚</td><td class="num">${(m.nCornerDecks * 6.5).toFixed(1)}</td></tr>
+            <tr><td>P04 外側トラス先行手すり</td><td class="num">${m.nHandrails} 枚</td><td class="num">${(m.nHandrails * 9.9).toFixed(1)}</td></tr>
+            <tr><td>P05 UR巾木（${state.dualToeboard?'両巾木':'外側のみ'}）</td><td class="num">${m.nToeboards} 枚</td><td class="num">${(m.nToeboards * 2.3).toFixed(1)}</td></tr>
+            <tr><td>専用昇降階段</td><td class="num">${m.nStairs} 基</td><td class="num">${(m.nStairs * 17.5).toFixed(1)}</td></tr>
+            <tr><td>壁つなぎ ／ 朝顔（10m以下）</td><td class="num">${m.nWallTies} 箇所 / ${m.nAsagao} 基</td><td class="num">別途</td></tr>
+            <tr><td><b>合計目安 ／ 概算原価目安</b></td><td class="num"><b>¥${m.estCostYen.toLocaleString()}</b></td><td class="num"><b>${m.totalKg.toFixed(1)} kg</b></td></tr>
+          </tbody>
+        </table>
+      `;
+      document.getElementById('report-modal').classList.add('open');
+    });
+    document.getElementById('btn-close-report').addEventListener('click', () => document.getElementById('report-modal').classList.remove('open'));
+    document.getElementById('btn-print').addEventListener('click', () => window.print());
+    document.getElementById('btn-csv').addEventListener('click', () => {
+      const m = lastMetrics;
+      const rows = [
+        ['項目', '数値', '単位・判定'],
+        ['段数', m.tiers, '段'], ['総高さ', m.hTotalM.toFixed(1), 'm'],
+        ['実効手すり上弦高さ', m.effHrMm.toFixed(1), m.hrOk ? 'mm(OK)' : 'mm(NG)'],
+        ['壁つなぎ負担面積A', m.areaTrib.toFixed(2), 'm2'],
+        ['壁つなぎ実効水平反力H_eff', m.hEff.toFixed(2), m.tieOk ? 'kN(OK)' : 'kN(NG)'],
+        ['支柱最大軸力', m.axialKn.toFixed(2), 'kN(λ112.9)'],
+        ['P01支柱L1900', m.nPosts, '本'], ['P02腕木W600', m.nArms, '本'],
+        ['P03スライド踏板', m.nDecks, '枚'], ['L字コーナー踏板', m.nCornerDecks, '枚'],
+        ['P04先行手すり', m.nHandrails, '枚'], ['P05巾木', m.nToeboards, '枚'],
+        ['昇降階段', m.nStairs, '基'], ['壁つなぎ', m.nWallTies, '箇所'],
+        ['朝顔(10m以下)', m.nAsagao, '基'], ['総重量目安', m.totalKg.toFixed(1), 'kg'],
+        ['概算原価目安', m.estCostYen, '円']
+      ];
+      const csv = '\uFEFF' + rows.map(r => r.join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+      a.download = `HIROsmart_BOM_${m.tiers}tiers.csv`;
+      a.click();
+    });
+
+    function onResize() {
+      if (!renderer || !camera) return;
+      const vp = document.getElementById('viewport');
+      const w = vp.clientWidth, h = vp.clientHeight;
+      if (w <= 0 || h <= 0) return;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+    window.addEventListener('resize', onResize);
+
+    // Boot App
+    (async () => {
+      await initStorage();
+      // Restore active session within same tab if still valid
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
+        if (saved && saved.uid) {
+          if (saved.role === 'admin') {
+            enterAuthorizedApp(saved);
+          } else {
+            const prof = await dbGet(`users/${saved.uid}/profile`);
+            if (prof && prof.status === 'approved') enterAuthorizedApp(saved);
+          }
+        }
+      } catch (e) {}
+    })();
+  </script>
+</body>
+</html>
